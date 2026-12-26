@@ -52,6 +52,7 @@ export class CareerComponent implements OnInit, OnDestroy {
   busy = false;
   message = '';
   preview?: SafeResourceUrl;
+  editorPane: 'edit' | 'preview' = 'edit';
   suggestion = '';
   context = '';
   practiceAnswer = '';
@@ -207,6 +208,7 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.profile.certificates ??= [];
     this.profile.achievements ??= [];
     this.tab = 'My Resumes';
+    this.editorPane = 'edit';
     this.job = undefined;
     this.preview = undefined;
     this.analysis = undefined;

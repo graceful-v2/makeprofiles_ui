@@ -42,8 +42,14 @@
       <p *ngIf="!drafts.length && !busy">Your saved resumes will appear here.</p>
       <div class="actions"><button *ngFor="let draft of drafts" [disabled]="busy" (click)="open(draft.id)">{{draft.title}}</button></div>
     </section>
-    <section class="editor" *ngIf="tab === 'My Resumes' && active as draft">
-      <div class="panel">
+    <section class="editor" *ngIf="tab === 'My Resumes' && active as draft" [class.preview-active]="editorPane === 'preview'">
+      <div class="editor-switch actions" aria-label="Resume editor view">
+        <button [class.primary]="editorPane === 'edit'" [attr.aria-pressed]="editorPane === 'edit'"
+          (click)="editorPane='edit'">Edit</button>
+        <button [class.primary]="editorPane === 'preview'" [attr.aria-pressed]="editorPane === 'preview'"
+          (click)="editorPane='preview'">Preview</button>
+      </div>
+      <div class="panel editor-fields">
         <label>Resume name<input [(ngModel)]="draft.title" (ngModelChange)="change()" maxlength="120"></label>
         <button (click)="create('copy')" [disabled]="busy">Duplicate</button>
         <p role="status">{{dirty ? 'Changes awaiting save' : 'Autosave enabled'}}</p>
@@ -132,7 +138,7 @@
           <p *ngIf="score.unmatchedTerms.length">Other terms to review · {{score.unmatchedTerms.join(', ')}}</p>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel editor-preview">
         <h2>Resume preview</h2>
         <div class="grid">
           <label>Template<select [(ngModel)]="profile.templateName" (ngModelChange)="change()">
