@@ -60,6 +60,14 @@
               ],
               "outputHashing": "all"
             },
+            "isolated": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.isolated.ts"
+                }
+              ]
+            },
             "development": {
               "buildOptimizer": false,
               "optimization": false,

@@ -107,7 +107,7 @@ export class MobileCreateAccountComponent {
           const updatePassword = response?.updatePassword === true ? 'true' : 'false';
           sessionStorage.setItem('updatePassword', updatePassword);
           // window.alert('Your Account Created SuccessFully');
-          this.router.navigate(['/mob-candidate']);
+          this.router.navigate(['/career']);
 
           console.log(response);
         },

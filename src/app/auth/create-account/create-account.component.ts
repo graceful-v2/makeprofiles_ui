@@ -90,7 +90,7 @@ export class CreateAccountComponent {
           sessionStorage.setItem('userId', response.id);
           const updatePassword = response?.updatePassword === true ? 'true' : 'false';
           sessionStorage.setItem('updatePassword', updatePassword);
-          this.router.navigate(['/candidate']);
+          this.router.navigate(['/career']);
           console.log(response);
         },
         error: (error) => {

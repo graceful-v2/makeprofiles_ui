@@ -52,6 +52,7 @@ export class PaymentService {
       // this.candidateId = response.candiateId;
         this.userId= response.userId
         this.razorPayOptions['order_id'] = orderId;
+        this.razorPayOptions.key = response.checkoutKey;
         this.razorPayOptions.prefill['name'] = this.candidates?.name;
         this.razorPayOptions.prefill['email'] = this.candidates?.email;
         this.razorPayOptions.prefill['contact'] = this.candidates?.mobileNumber;
@@ -96,6 +97,7 @@ export class PaymentService {
       // this.candidateId = response.candiateId;
         this.userId= response.userId
         this.razorPayOptions['order_id'] = orderId;
+        this.razorPayOptions.key = response.checkoutKey;
         this.razorPayOptions.prefill['name'] = this.candidates?.name;
         this.razorPayOptions.prefill['email'] = this.candidates?.email;
         this.razorPayOptions.prefill['contact'] = this.candidates?.mobileNumber;
@@ -124,14 +126,14 @@ export class PaymentService {
 
   initRazorPays(onPaymentSuccess: () => void) {
     this.razorPayOptions = {
-      key: 'rzp_live_dZo8UMBHgAcaDU',
+      key: '',
       currency: 'INR',
       name: 'Make Profile',
       description: '',
       order_id: '',
       modal: {
         escape: false,
-        ondismiss: (response: any) => {},
+        ondismiss: () => this.savePayment({orderId: this.razorPayOptions.order_id, paymentStatus: 'Cancelled'}),
       },
       prefill: {
         name: '',
@@ -147,28 +149,29 @@ export class PaymentService {
             userId: this.userId,
             orderId: response?.razorpay_order_id,
             paymentId: response?.razorpay_payment_id,
+            signature: response?.razorpay_signature,
             paymentOrderId: this.paymentOrderId,
             amount: this.amount,
             paymentStatus: 'Completed',
           };
-          this.savePayment(payload);
-
-          // Call the passed callback function after payment success
-          if (onPaymentSuccess) {
-            onPaymentSuccess();
-          }
+          this.savePayment(payload, onPaymentSuccess);
         });
       },
     };
   }
 
 
-  savePayment(payload: any) {
+  savePayment(payload: any, onSuccess?: () => void) {
     const route = 'payment/save';
 
      this.api.create(route, payload).subscribe({
       next: response => {
-         this.gs.setPaymentStatus(payload?.paymentStatus);
+         if (response === true) {
+           this.gs.setPaymentStatus(payload?.paymentStatus);
+           onSuccess?.();
+         } else if (payload.paymentStatus === "Completed") {
+           this.gs.showMessage("Payment pending", "We could not confirm the payment yet.");
+         }
       },
       error: error => { 
 
