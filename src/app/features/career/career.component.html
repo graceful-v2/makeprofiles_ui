@@ -52,6 +52,8 @@
       <div class="panel editor-fields">
         <label>Resume name<input [(ngModel)]="draft.title" (ngModelChange)="change()" maxlength="120"></label>
         <button (click)="create('copy')" [disabled]="busy">Duplicate</button>
+        <button (click)="restoreEdit(false)" [disabled]="!canUndo">Undo edit</button>
+        <button (click)="restoreEdit(true)" [disabled]="!canRedo">Redo edit</button>
         <p role="status">{{dirty ? 'Changes awaiting save' : 'Autosave enabled'}}</p>
         <h2>About you</h2>
         <div class="grid">
@@ -122,6 +124,7 @@
         <div class="actions">
           <button (click)="write('Summary')" [disabled]="busy">Suggest a summary</button>
           <button (click)="write('Shorten')" [disabled]="busy">Suggest shorter text</button>
+          <button (click)="write('Correct grammar')" [disabled]="busy">Check summary grammar</button>
           <button (click)="write('Skill questions')" [disabled]="busy">Explore skills</button>
           <button *ngIf="undoSummary !== undefined" (click)="profile.summary=undoSummary; undoSummary=undefined; change()">Undo</button>
         </div>
@@ -136,19 +139,41 @@
           <ul><li *ngFor="let check of score.checks">{{check.label}} · {{check.passed ? 'Met' : 'Needs attention'}}</li></ul>
           <p *ngIf="score.matchingTerms.length">Matching terms · {{score.matchingTerms.join(', ')}}</p>
           <p *ngIf="score.unmatchedTerms.length">Other terms to review · {{score.unmatchedTerms.join(', ')}}</p>
+          <ul *ngIf="score.advice?.length"><li *ngFor="let tip of score.advice">{{tip}}</li></ul>
         </div>
       </div>
       <div class="panel editor-preview">
         <h2>Resume preview</h2>
         <div class="grid">
-          <label>Template<select [(ngModel)]="profile.templateName" (ngModelChange)="change()">
+          <label>Template<select aria-label="Template" [(ngModel)]="profile.templateName" (ngModelChange)="change()">
+            <option value="Accessible">Accessible single column</option>
             <optgroup *ngFor="let group of templateGroups" [label]="group.name">
               <option *ngFor="let template of group.templates">{{template}}</option>
             </optgroup>
           </select></label>
           <label>Page limit<select [(ngModel)]="profile.maxPages" (ngModelChange)="change()"><option [ngValue]="1">One page</option><option [ngValue]="2">Two pages</option><option [ngValue]="20">Multiple pages</option></select></label>
         </div>
-        <label><span><input style="width:auto" type="checkbox" [(ngModel)]="profile.includePersonalDetails" (ngModelChange)="change()"> Include optional personal details</span></label>
+        <label *ngIf="profile.templateName !== 'Accessible'"><span><input style="width:auto" type="checkbox" [(ngModel)]="profile.includePersonalDetails" (ngModelChange)="change()"> Include optional personal details</span></label>
+        <details *ngIf="profile.templateName === 'Accessible'">
+          <summary>Customize design and sections</summary>
+          <div class="grid">
+            <label>Typeface<select aria-label="Typeface" [(ngModel)]="design.font" (ngModelChange)="change()"><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
+            <label>Heading color<input type="color" [(ngModel)]="design.color" (ngModelChange)="change()"></label>
+            <label>Responsibility format<select [(ngModel)]="design.bulletStyle" (ngModelChange)="change()"><option value="text">Paragraphs</option><option value="bullets">Bullets</option><option value="numbered">Numbered list</option></select></label>
+            <label>Profile photo<input type="file" accept="image/jpeg,image/png" (change)="setPhoto($event)"></label>
+          </div>
+          <button *ngIf="design.photo" (click)="design.photo=''; change()">Remove photo</button>
+          <ol>
+            <li *ngFor="let section of design.order; index as index">
+              <div class="actions">
+                <label><span><input style="width:auto" type="checkbox" [ngModel]="!design.hidden.includes(section)" (ngModelChange)="showSection(section,$event)"> {{sections[section]}}</span></label>
+                <button [disabled]="index === 0" (click)="move(design.order,index,-1)" [attr.aria-label]="'Move ' + sections[section] + ' up'">↑</button>
+                <button [disabled]="index === design.order.length - 1" (click)="move(design.order,index,1)" [attr.aria-label]="'Move ' + sections[section] + ' down'">↓</button>
+              </div>
+            </li>
+          </ol>
+        </details>
+        <label>Preview zoom<select [ngModel]="previewZoom" (ngModelChange)="zoomPreview($event)"><option [ngValue]="75">75%</option><option [ngValue]="100">100%</option><option [ngValue]="125">125%</option><option [ngValue]="150">150%</option></select></label>
         <iframe *ngIf="preview" title="Resume preview" sandbox [src]="preview"></iframe>
         <p *ngIf="!preview">Add your name to open the preview.</p>
         <button class="primary" [disabled]="busy || !profile.name.trim()" (click)="generate()">Prepare PDF</button>
@@ -161,9 +186,15 @@
         <div class="actions record" *ngFor="let version of versions">
           <span>Revision {{version.revision}} · {{version.state}}</span>
           <button *ngIf="version.state === 'COMPLETED'" (click)="printPreview(version.job_id)" [disabled]="busy">Review print preview</button>
+          <button *ngIf="version.state === 'COMPLETED'" (click)="checkPrint(version.job_id)" [disabled]="busy">Check PDF readability</button>
           <button *ngIf="version.purchased_at" (click)="download(version.job_id)" [disabled]="busy">Download</button>
           <button *ngIf="version.state === 'COMPLETED' && !version.purchased_at" (click)="purchase(version.job_id)" [disabled]="busy">Use one credit</button>
         </div>
+        <section *ngIf="printAnalysis as report" aria-label="PDF readability">
+          <h3>PDF readability</h3>
+          <p>{{report.pages}} page(s). These checks measure PDF readability for automated tools.</p>
+          <ul><li *ngFor="let check of report.checks">{{check.label}} · {{check.passed ? 'Passed' : 'Review'}}</li></ul>
+        </section>
       </div>
     </section>
     <section *ngIf="tab === 'Find Jobs' || tab === 'Saved Jobs'">
@@ -185,7 +216,14 @@
       <button *ngIf="listings.length === 30" (click)="searchPage(page+1)">Next</button>
     </section>
     <section *ngIf="tab === 'My Applications'">
-      <p *ngIf="!applications.length">You have no tracked applications.</p>
+      <p *ngIf="!applications.length && !hurecomHistory.length">You have no tracked applications.</p>
+      <div *ngIf="hurecomHistory.length">
+        <h2>Previous HURECOM applications</h2>
+        <div *ngFor="let row of hurecomHistory" class="record">
+          <strong>{{row.reference}}</strong>
+          <p>{{row.location}} · Recorded status {{row.recordedStatus || 'Unavailable'}}</p>
+        </div>
+      </div>
       <div *ngFor="let row of applications" class="panel record">
         <h2>{{row.title}}</h2><p>{{row.company}} · Status entered by you</p>
         <label>Status<select [ngModel]="row.status" (ngModelChange)="track(row.job_id,$event)">

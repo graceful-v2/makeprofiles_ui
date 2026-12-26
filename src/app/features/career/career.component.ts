@@ -10,6 +10,7 @@ import { PaymentService } from '../../services/payment.service';
 import { GlobalService } from '../../services/global.service';
 
 interface Profile {
+  design?: { font: string; color: string; order: string[]; hidden: string[]; bulletStyle: string; photo: string };
   name: string; email: string; mobileNumber: string; address: string; targetRole: string;
   careerStage: string; fresher: boolean; templateName: string; maxPages: number;
   summary: string; skills: string; linkedIn: string; languagesKnown: string;
@@ -28,7 +29,7 @@ interface Listing { id: number; title: string; company: string; location: string
 interface Application { job_id: number; status: string; title: string; company: string }
 interface WorkItem { id: string; title: string; body: string; created_at: string }
 interface Payment { order_id: string; amount: number; status: string; created_date: string }
-interface Analysis { qualityScore: number; checks: {label: string; passed: boolean}[]; matchingTerms: string[]; unmatchedTerms: string[] }
+interface Analysis { qualityScore: number; checks: {label: string; passed: boolean}[]; matchingTerms: string[]; unmatchedTerms: string[]; advice?: string[] }
 
 @Component({
   standalone: true,
@@ -40,6 +41,15 @@ export class CareerComponent implements OnInit, OnDestroy {
   readonly tabs = ['Dashboard', 'My Resumes', 'Find Jobs', 'Saved Jobs', 'My Applications',
     'Cover Letters', 'Interview Preparation', 'AI Career Assistant', 'Payments and Downloads', 'Settings'];
   readonly templates = ['Basic', 'Classic', 'Corporate', 'CareerMate', 'Compact', 'Formal', 'TechAura'];
+  readonly sections: Record<string, string> = {summary:'Summary', experience:'Experience', education:'Education',
+    skills:'Skills', projects:'Projects', certifications:'Certifications', achievements:'Achievements'};
+  readonly accessibleTemplates = {name:'Text-first design', templates:['Accessible']};
+  private past: Profile[] = [];
+  private future: Profile[] = [];
+  private recorded?: Profile;
+  printAnalysis?: {checks: {label:string; passed:boolean}[]; pages:number};
+  hurecomHistory: {reference:string; location:string; recordedStatus:string}[] = [];
+  previewZoom = 100;
   templateGroups: { name: string; templates: string[] }[] = [{ name: 'Standard designs', templates: this.templates }];
   tab = 'Dashboard';
   guest = false;
@@ -177,7 +187,10 @@ export class CareerComponent implements OnInit, OnDestroy {
     return this.work(async () => {
       if (tab === 'Find Jobs' || tab === 'Saved Jobs') { this.page = 0; await this.search(); }
       if (this.workCategory()) await this.loadWork();
-      if (tab === 'My Applications') this.applications = await this.call('GET', 'career/applications');
+      if (tab === 'My Applications') {
+        this.applications = await this.call('GET', 'career/applications');
+        this.hurecomHistory = await this.call('GET', 'career/hurecom/applications');
+      }
       if (tab === 'Payments and Downloads') this.payments = await this.call('GET', 'payment/history');
       if (tab === 'Settings') this.recruiterVisible = (await this.call<{recruiterVisible:boolean}>('GET','career/visibility')).recruiterVisible;
     });
@@ -207,6 +220,11 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.profile.collegeProject ??= [];
     this.profile.certificates ??= [];
     this.profile.achievements ??= [];
+    this.past = [];
+    this.future = [];
+    if (this.profile.templateName === 'Accessible') void this.design;
+    this.recorded = structuredClone(this.profile);
+    this.printAnalysis = undefined;
     this.tab = 'My Resumes';
     this.editorPane = 'edit';
     this.job = undefined;
@@ -225,12 +243,77 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.change();
   }
 
-  change() {
+  get design() {
+    return this.profile.design ??= {font:'sans', color:'#17354a', order:Object.keys(this.sections),
+      hidden:[], bulletStyle:'text', photo:''};
+  }
+
+  get canUndo() { return this.past.length > 0; }
+  get canRedo() { return this.future.length > 0; }
+
+  change(record = true) {
+    if (this.profile.templateName === 'Accessible') void this.design;
+    if (record && this.recorded && JSON.stringify(this.recorded) !== JSON.stringify(this.profile)) {
+      this.past.push(this.recorded);
+      if (this.past.length > 40) this.past.shift();
+      this.future = [];
+    }
+    this.recorded = structuredClone(this.profile);
+    this.printAnalysis = undefined;
     this.dirty = true;
     this.job = undefined;
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => void this.flush().catch(error => this.report(error)), 800);
     this.schedulePreview();
+  }
+
+  restoreEdit(redo: boolean) {
+    const restored = (redo ? this.future : this.past).pop();
+    if (!restored) return;
+    (redo ? this.past : this.future).push(structuredClone(this.profile));
+    this.profile = restored;
+    this.change(false);
+  }
+
+  showSection(key: string, visible: boolean) {
+    const hidden = this.design.hidden.filter(item => item !== key);
+    if (!visible) hidden.push(key);
+    this.design.hidden = hidden;
+    this.change();
+  }
+
+  async setPhoto(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!['image/jpeg','image/png'].includes(file.type) || file.size > 5_000_000) {
+      this.message = 'Choose a JPEG or PNG under 5 MB.';
+      return;
+    }
+    const active = this.active;
+    try {
+      const bitmap = await createImageBitmap(file, {resizeWidth:220, resizeQuality:'high'});
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 220;
+        canvas.height = 220;
+        const context = canvas.getContext('2d');
+        if (!context || this.active !== active) return;
+        context.fillStyle = '#ffffff';
+        context.fillRect(0,0,220,220);
+        const size = Math.min(bitmap.width, bitmap.height);
+        context.drawImage(bitmap,(bitmap.width-size)/2,(bitmap.height-size)/2,size,size,0,0,220,220);
+        this.design.photo = canvas.toDataURL('image/jpeg',0.82);
+        this.change();
+      } finally { bitmap.close(); }
+    } catch { this.message = 'This image could not be opened.'; }
+  }
+
+  checkPrint(id: string) {
+    return this.work(async () => {
+      this.printAnalysis = await this.call('GET', 'career/resumes/jobs/' + id + '/analysis');
+    });
   }
 
   private async flush() {
@@ -255,13 +338,18 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.previewTimer = setTimeout(() => void this.render(sequence), 650);
   }
 
+  zoomPreview(zoom: number) {
+    this.previewZoom = zoom;
+    this.schedulePreview();
+  }
+
   private async render(sequence: number) {
     try {
       const result = await this.call<{html:string}>('POST', 'career/resumes/preview', this.profile);
       if (sequence !== this.previewSequence || this.stopped) return;
       if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
       const content = "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">"
-        + result.html;
+        + '<style>body{zoom:' + this.previewZoom + '%}</style>' + result.html;
       this.previewUrl = URL.createObjectURL(new Blob([content], {type:'text/html'}));
       this.preview = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewUrl);
     } catch (error) { if (sequence === this.previewSequence && !this.stopped) this.report(error); }
