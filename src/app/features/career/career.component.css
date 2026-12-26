@@ -1,0 +1,22 @@
+:host{display:block;min-height:100vh;background:#f4f7f9;color:#192e42;font-family:system-ui,sans-serif}
+.workspace{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}
+aside{background:white;border-right:1px solid #d9e3eb;padding:24px 14px;display:flex;flex-direction:column;gap:20px}
+.brand{font-size:1.4rem;color:#163950;font-weight:750;text-decoration:none}nav{display:grid;gap:4px}
+nav button{text-align:left;border:0}nav .selected{background:#d7f0ed;color:#075752;font-weight:700}
+main{width:100%;max-width:1550px;margin:0 auto;padding:28px clamp(14px,4vw,45px)}
+h1{font-size:clamp(1.7rem,4vw,2.5rem);font-weight:750}h2{font-size:1.15rem;font-weight:700;margin:16px 0 8px}h3{font-size:1rem}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}a{color:#075d61}
+button{padding:8px 12px;min-height:42px;border:1px solid #aebfc9;border-radius:8px;background:white;color:#163950;font:inherit;cursor:pointer}
+button.primary{background:#08776d;color:white;border-color:#08776d}button:disabled{opacity:.55;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #2178a3;outline-offset:2px}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:22px;align-items:start}
+.panel{background:white;padding:16px;border:1px solid #d9e3eb;border-radius:10px}.record{margin:10px 0;border-top:1px solid #d9e3eb;padding-top:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+label{display:grid;gap:5px;margin:8px 0;font-size:.93rem;font-weight:600}
+input,select,textarea{padding:8px;border:1px solid #aebfc9;border-radius:6px;width:100%;min-width:0;font:inherit;color:inherit;background:white}
+textarea{min-height:80px}iframe{width:100%;aspect-ratio:210/297;border:1px solid #d9e3eb;margin:12px 0}
+.notice{background:#fff4db;color:#54401e;padding:12px;border-radius:8px}
+@media(max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}aside{padding:12px 14px;gap:8px;border-right:0;border-bottom:1px solid #d9e3eb}nav{display:flex;overflow:auto;min-width:0;max-width:100%}nav button{white-space:nowrap}aside>button{align-self:start}}
+@media(max-width:740px){.editor,.grid{grid-template-columns:1fr}main{padding-top:16px}}
+.guest{max-width:680px}
+.panel,.grid,.actions,main,aside{min-width:0}.actions>*{max-width:100%}.record{overflow-wrap:anywhere}

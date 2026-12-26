@@ -1,3 +1,4 @@
+import { CareerGuard } from './services/career-guard';
 import { createComponent, NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { LandingPageMobileComponent } from './layout/landing-page-mobile/landing-page-mobile.component';
@@ -24,6 +25,8 @@ import { CommonDecisionComponent } from './shared/components/common-decision/com
 import { UpdateUserPasswordComponent } from './shared/components/update-user-password/update-user-password.component';
 
 const routes: Routes = [
+  { path: 'career/start', loadComponent: () => import('./features/career/career.component').then(m => m.CareerComponent) },
+  { path: 'career', canActivate: [CareerGuard], loadComponent: () => import('./features/career/career.component').then(m => m.CareerComponent) },
   { path: '', component: NewLandingPageComponent },
 
   // { path: '', component: LandingPageComponent },

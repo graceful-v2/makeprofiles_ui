@@ -92,7 +92,7 @@ export class MobileLoginComponent {
         sessionStorage.setItem('userId', response.id);
         const updatePassword = response?.updatePassword === true ? 'true' : 'false';
         sessionStorage.setItem('updatePassword', updatePassword);
-        this.router.navigate(['/mob-candidate']);
+        this.router.navigate(['/career']);
       },
       error: (error) => {
         this.loginError = error.error?.message || 'Login failed. Please try again.';

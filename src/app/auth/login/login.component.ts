@@ -94,7 +94,7 @@ export class LoginComponent {
         sessionStorage.setItem('userId', response.id);
         const updatePassword = response.updatePassword === true ? 'true' : 'false';
         sessionStorage.setItem('updatePassword', updatePassword);
-        this.router.navigate(['/candidate']);
+        this.router.navigate(['/career']);
       },
       error: (error) => {
         this.loginError = error.error?.message || 'Login failed. Please try again.';
@@ -121,7 +121,7 @@ export class LoginComponent {
     this.router.navigate(['']);
   }
   ForgotPassword() {
-    this.router.navigate(['Forgot-password']);
+    this.router.navigate(['/forgot-password']);
   }
 
   setLoginType(type: string): void {

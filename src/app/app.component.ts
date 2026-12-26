@@ -15,6 +15,18 @@ export class AppComponent {
   constructor(private router: Router,private deviceServiceService:DeviceServiceService,private gs:GlobalService) {}
 
   ngOnInit() {
+    const [route, query] = window.location.hash.slice(1).split('?', 2);
+    const oauth = new URLSearchParams(query);
+    const token = oauth.get('token');
+    const name = oauth.get('userName');
+    const id = oauth.get('userId');
+    if (token && name && id && /^\d+$/.test(id)) {
+      sessionStorage.setItem('token', token);
+      sessionStorage.setItem('userName', name);
+      sessionStorage.setItem('userId', id);
+      sessionStorage.setItem('authType', 'google');
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#' + route);
+    }
     this.gs.loadData();
   }
 
