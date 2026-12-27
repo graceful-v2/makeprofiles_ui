@@ -1,41 +1,56 @@
-name: Deploy MakeProfiles UI on Windows
+name: Verify MakeProfiles UI permissions
 on:
   workflow_dispatch:
-    inputs:
-      rest_verified:
-        description: REST production health and backups verified
-        type: boolean
-        required: true
-        default: false
-permissions:
-  contents: read
-concurrency:
-  group: makeprofiles-ui-production
-  cancel-in-progress: false
+permissions: {}
 jobs:
-  deploy:
-    if: github.ref == 'refs/heads/master' && inputs.rest_verified
+  inspect:
+    if: github.ref == 'refs/heads/ops/mp-ui-access-check'
     runs-on: [self-hosted, Windows, X64, makeprofiles-production]
     environment: production
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Build Angular
-        shell: powershell
-        run: |
-          npm.cmd ci
-          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
-          node.exe node_modules/@angular/cli/bin/ng.js build --configuration production
-          if ($LASTEXITCODE -ne 0) { throw 'Angular build failed' }
-          node.exe generate-sitemap.js
-          if ($LASTEXITCODE -ne 0) { throw 'Sitemap generation failed' }
-      - name: Deploy scoped UI
+      - name: Inspect UI without changing files
         shell: powershell
         env:
           MP_UI_LIVE: ${{ vars.MP_UI_LIVE }}
           MP_BACKUP_ROOT: ${{ vars.MP_BACKUP_ROOT }}
-          MP_REST_HEALTH_URL: ${{ vars.MP_REST_HEALTH_URL }}
           MP_UI_HEALTH_URL: ${{ vars.MP_UI_HEALTH_URL }}
-        run: .\scripts\Deploy-MakeProfilesUi.ps1 -Build 'dist/make-profile'
+          MP_REST_HEALTH_URL: ${{ vars.MP_REST_HEALTH_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:COMPUTERNAME -ne 'VMI3272481' -or $env:RUNNER_NAME -ne 'VMI3272481-makeprofiles-ui') { throw 'Unexpected runner' }
+          if ($env:MP_UI_LIVE -ne 'C:\nginx-1.29.8\html\make-profile' -or $env:MP_BACKUP_ROOT -ne 'C:\Apps\makeprofiles-production-backups' -or $env:MP_UI_HEALTH_URL -ne 'https://makeprofiles.com/make-profile/' -or $env:MP_REST_HEALTH_URL -ne 'http://127.0.0.1:8081/templates/get-all') { throw 'Unexpected UI environment' }
+          "UI identity: $([Security.Principal.WindowsIdentity]::GetCurrent().Name)"
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class RunnerAccess {
+              [DllImport("advapi32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+              public static extern IntPtr OpenSCManager(IntPtr machine, IntPtr database, uint access);
+              [DllImport("advapi32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+              public static extern IntPtr OpenService(IntPtr manager, string name, uint access);
+              [DllImport("advapi32.dll", SetLastError=true)]
+              public static extern bool CloseServiceHandle(IntPtr handle);
+              [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+              public static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr attributes, uint disposition, uint flags, IntPtr template);
+          }
+          '@
+          function Test-Handle($path,$rights){
+              $file = [RunnerAccess]::CreateFile($path,$rights,7,[IntPtr]::Zero,3,0x02000000,[IntPtr]::Zero)
+              try { if ($file.IsInvalid) { throw 'Access insufficient or file locked' } } finally { $file.Dispose() }
+          }
+          Test-Handle $env:MP_BACKUP_ROOT 4
+          $count=0
+          function Test-Tree($item){
+              if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
+              if ($item.PSIsContainer) {
+                  Test-Handle $item.FullName 7
+                  foreach ($entry in Get-ChildItem -LiteralPath $item.FullName -Force) { Test-Tree $entry }
+              } else {
+                  Test-Handle $item.FullName 0x103
+                  $script:count++
+              }
+          }
+          Test-Tree (Get-Item -LiteralPath $env:MP_UI_LIVE)
+          "UI access checks passed for $count files and backup directory."
+          "Free MiB: $([math]::Floor((Get-PSDrive C).Free / 1MB))"
