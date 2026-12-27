@@ -35,9 +35,10 @@ jobs:
               public static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr attributes, uint disposition, uint flags, IntPtr template);
           }
           '@
+          $denials=@{}
           function Test-Handle($path,$rights){
               $file = [RunnerAccess]::CreateFile($path,$rights,7,[IntPtr]::Zero,3,0x02000000,[IntPtr]::Zero)
-              try { if ($file.IsInvalid) { throw 'Access insufficient or file locked' } } finally { $file.Dispose() }
+              try { if ($file.IsInvalid) { $key="rights=$rights win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"; $denials[$key]++ } } finally { $file.Dispose() }
           }
           Test-Handle $env:MP_BACKUP_ROOT 4
           $count=0
@@ -52,5 +53,7 @@ jobs:
               }
           }
           Test-Tree (Get-Item -LiteralPath $env:MP_UI_LIVE)
-          "UI access checks passed for $count files and backup directory."
+          "UI access checks completed for $count files and backup directory."
           "Free MiB: $([math]::Floor((Get-PSDrive C).Free / 1MB))"
+          foreach ($key in $denials.Keys) { "Access denied: $key count=$($denials[$key])" }
+          if ($denials.Count) { throw 'UI permissions incomplete' }
