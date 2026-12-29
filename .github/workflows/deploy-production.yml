@@ -1,7 +1,14 @@
 name: Deploy MakeProfiles UI on Windows
+run-name: MakeProfiles UI ${{ inputs.rest_sha || github.sha }}
 on:
   workflow_dispatch:
     inputs:
+      expected_sha:
+        type: string
+        required: false
+      rest_sha:
+        type: string
+        required: false
       rest_verified:
         description: REST production health and backups verified
         type: boolean
@@ -18,6 +25,16 @@ jobs:
     runs-on: [self-hosted, Windows, X64, makeprofiles-production]
     environment: production
     steps:
+      - name: Verify coordinated release binding
+        if: inputs.expected_sha != '' || inputs.rest_sha != ''
+        shell: powershell
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          REST_SHA: ${{ inputs.rest_sha }}
+          APPROVED_UI_SHA: ${{ vars.MP_APPROVED_UI_SHA }}
+          APPROVED_REST_SHA: ${{ vars.MP_APPROVED_REST_SHA }}
+        run: |
+          if (!$env:EXPECTED_SHA -or $env:EXPECTED_SHA -ne $env:GITHUB_SHA -or $env:EXPECTED_SHA -ne $env:APPROVED_UI_SHA -or !$env:REST_SHA -or $env:REST_SHA -ne $env:APPROVED_REST_SHA) { throw 'Release binding mismatch' }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
