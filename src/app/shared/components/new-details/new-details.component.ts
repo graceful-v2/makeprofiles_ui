@@ -1183,6 +1183,6 @@ export class NewDetailsComponent {
   }
 
   home(){
-    this.router.navigate(['candidate']);
+    this.router.navigate(['/career']);
   }
 }

@@ -37,7 +37,7 @@ export class ViewAccountComponent {
     this.router.navigate(['candidate/view-account/edit-user']);
   }
   goBack() {
-    this.router.navigate(['candidate']);
+    this.router.navigate(['/career'], {queryParams: {view: 'Settings'}});
   }
   showPassword: boolean = false;
 

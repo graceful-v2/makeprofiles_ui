@@ -26,7 +26,7 @@ import { UpdateUserPasswordComponent } from './shared/components/update-user-pas
 
 const routes: Routes = [
   { path: 'career/start', loadComponent: () => import('./features/career/career.component').then(m => m.CareerComponent) },
-  { path: 'career', canActivate: [CareerGuard], loadComponent: () => import('./features/career/career.component').then(m => m.CareerComponent) },
+  { path: 'career', canActivate: [CareerGuard], canDeactivate: [(editor: import("./features/career/career.component").CareerComponent) => editor.canLeave()], loadComponent: () => import('./features/career/career.component').then(m => m.CareerComponent) },
   { path: '', component: NewLandingPageComponent },
 
   // { path: '', component: LandingPageComponent },

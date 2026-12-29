@@ -128,7 +128,7 @@ export class ViewTemplatesComponent {
   }
 
   goBack() {
-    this.router.navigate(['/candidate']);
+    this.router.navigate(['/career']);
   }
 
   prevResume() {

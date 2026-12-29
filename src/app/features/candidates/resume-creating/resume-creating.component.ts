@@ -1330,7 +1330,7 @@ export class ResumeCreatingComponent {
   }
 
   backToHome() {
-    this.router.navigate(['candidate']);
+    this.router.navigate(['/career']);
   }
 
   closePopup(event: any) {

@@ -3,272 +3,981 @@
   <h1>Start your resume</h1>
   <p>Your draft stays in this tab until you sign in and choose to save it.</p>
   <div class="panel">
-    <label>Full name<input [(ngModel)]="profile.name" (ngModelChange)="saveGuest()"></label>
-    <label>Target role<input [(ngModel)]="profile.targetRole" (ngModelChange)="saveGuest()"></label>
+    <label>Full name<input [(ngModel)]="profile.name" (ngModelChange)="saveGuest()" /></label>
+    <label
+      >Target role<input
+        placeholder="Java Developer"
+        list="targetRole"
+        [(ngModel)]="profile.targetRole"
+        (ngModelChange)="saveGuest()"
+    /></label>
     <label>Skills<textarea [(ngModel)]="profile.skills" (ngModelChange)="saveGuest()"></textarea></label>
-    <label>About your experience<textarea [(ngModel)]="profile.summary" (ngModelChange)="saveGuest()"></textarea></label>
-    <div class="actions"><a routerLink="/login">Sign in to continue</a><a routerLink="/create-account">Create an account</a></div>
+    <label
+      >About your experience<textarea
+        placeholder="Outline your strengths and the work you want to do."
+        [(ngModel)]="profile.summary"
+        (ngModelChange)="saveGuest()"
+      ></textarea>
+    </label>
+    <div class="actions">
+      <a routerLink="/login">Sign in to continue</a><a routerLink="/create-account">Create an account</a>
+    </div>
   </div>
 </main>
-<div *ngIf="!guest" class="workspace">
-  <aside>
-    <a class="brand" routerLink="/">MakeProfiles</a>
+<div *ngIf="!guest" class="workspace" [attr.data-theme]="theme">
+  <aside [class.expanded]="menu">
+    <div class="identity">
+      <a class="brand" routerLink="/career"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 3h10l4 4v14H5z M9 10h5 M9 14h6 M9 18h4" />
+        </svg>
+        MakeProfiles</a
+      >
+      <button class="toggle" (click)="menu = !menu" aria-label="Menu" [attr.aria-expanded]="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 12h16 M4 18h16" /></svg>
+      </button>
+    </div>
     <nav aria-label="Career workspace">
-      <button *ngFor="let item of tabs" [class.selected]="tab === item"
-        [attr.aria-current]="tab === item ? 'page' : null" (click)="select(item)">{{item}}</button>
+      <button
+        *ngFor="let item of tabs; index as i"
+        [class.selected]="tab === item"
+        [attr.aria-current]="tab === item ? 'page' : null"
+        (click)="select(item)"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="icons[i]" /></svg>{{ item }}
+      </button>
     </nav>
-    <button (click)="logout()">Sign out</button>
+    <div class="foot">
+      <label
+        >Workspace theme<select [ngModel]="theme" (ngModelChange)="appearance($event)">
+          <option *ngFor="let color of palettes; index as n" [ngValue]="n">{{ color }}</option>
+        </select></label
+      >
+      <button (click)="logout()">↗ Sign out</button>
+    </div>
   </aside>
   <main>
-    <h1>{{tab}}</h1>
-    <p *ngIf="message" class="notice" role="status">{{message}}</p>
+    <h1 *ngIf="tab !== 'My Resumes' || !active">{{ tab }}</h1>
+    <div class="toolbar" *ngIf="tab === 'My Resumes' && active as draft">
+      <div class="title">
+        <input
+          aria-label="Resume name"
+          [(ngModel)]="draft.title"
+          (ngModelChange)="change()"
+          maxlength="120"
+          placeholder="e.g. Afroze – Software Engineer"
+        />
+        <small role="status">{{
+          pending
+            ? 'Saving…'
+            : conflict
+              ? 'Conflict · keep your edits and review the newer version'
+              : saveFailed
+                ? 'Save failed — Retry'
+                : dirty
+                  ? 'Unsaved changes'
+                  : savedAt
+                    ? 'Saved successfully · Last saved at ' + savedAt
+                    : 'Autosave enabled'
+        }}</small>
+      </div>
+      <button class="primary" (click)="save()" [disabled]="pending || conflict || !dirty">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 3h13l4 4v14H4z M8 3v6h8V3 M8 21v-7h9v7" />
+        </svg>
+        {{ saveFailed ? 'Retry' : 'Save Resume' }}
+      </button>
+      <button class="generate" (click)="generate()" [disabled]="busy || !profile.name.trim()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5" /></svg>
+        Generate PDF
+      </button>
+    </div>
+    <p *ngIf="message" class="notice" role="status">{{ message }}</p>
     <p *ngIf="busy" role="status">Working…</p>
-    <section *ngIf="tab === 'Dashboard' || tab === 'My Resumes'">
+    <section *ngIf="tab === 'Dashboard' || (tab === 'My Resumes' && !active)">
       <div class="actions">
         <button class="primary" (click)="create('blank')" [disabled]="busy">Create a resume</button>
         <button (click)="create('profile')" [disabled]="busy">Use my saved profile</button>
-        <label>Import PDF or DOCX<input type="file" accept=".pdf,.docx" [disabled]="busy" (change)="importFile($event)"></label>
-        <button *ngIf="guestAvailable" (click)="recoverGuest()" [disabled]="busy">Continue guest draft</button>
-        <a routerLink="/candidate">My profile</a>
+        <label
+          >Import PDF or DOCX<input
+            type="file"
+            accept=".pdf,.docx"
+            [disabled]="busy"
+            (change)="importFile($event)"
+        /></label>
+        <button *ngIf="guestAvailable" (click)="recoverGuest()" [disabled]="busy">
+          Continue guest draft
+        </button>
+        <a routerLink="/candidate">Legacy profile</a>
       </div>
       <ng-container *ngIf="tab === 'Dashboard' && recommendations.length">
         <h2>Recommended jobs</h2>
         <article class="record" *ngFor="let listing of recommendations">
-          <strong>{{listing.title}}</strong><p>{{listing.company}} · {{listing.reason}}</p>
-          <a *ngIf="safeLink(listing.application_url) as url" [href]="url" target="_blank" rel="noopener noreferrer">Open employer application</a>
+          <strong>{{ listing.title }}</strong>
+          <p>{{ listing.company }} · {{ listing.reason }}</p>
+          <a
+            *ngIf="safeLink(listing.application_url) as url"
+            [href]="url"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Open employer application</a
+          >
         </article>
       </ng-container>
       <h2>Recent resumes</h2>
       <p *ngIf="!drafts.length && !busy">Your saved resumes will appear here.</p>
-      <div class="actions"><button *ngFor="let draft of drafts" [disabled]="busy" (click)="open(draft.id)">{{draft.title}}</button></div>
+      <div class="actions">
+        <button *ngFor="let draft of drafts" [disabled]="busy" (click)="open(draft.id)">
+          {{ draft.title }}
+        </button>
+      </div>
     </section>
-    <section class="editor" *ngIf="tab === 'My Resumes' && active as draft" [class.preview-active]="editorPane === 'preview'">
+    <section
+      class="editor"
+      *ngIf="tab === 'My Resumes' && active as draft"
+      [class.preview-active]="editorPane === 'preview'"
+    >
       <div class="editor-switch actions" aria-label="Resume editor view">
-        <button [class.primary]="editorPane === 'edit'" [attr.aria-pressed]="editorPane === 'edit'"
-          (click)="editorPane='edit'">Edit</button>
-        <button [class.primary]="editorPane === 'preview'" [attr.aria-pressed]="editorPane === 'preview'"
-          (click)="editorPane='preview'">Preview</button>
+        <button
+          [class.primary]="editorPane === 'edit'"
+          [attr.aria-pressed]="editorPane === 'edit'"
+          (click)="editorPane = 'edit'"
+        >
+          Edit
+        </button>
+        <button
+          [class.primary]="editorPane === 'preview'"
+          [attr.aria-pressed]="editorPane === 'preview'"
+          (click)="editorPane = 'preview'"
+        >
+          Preview
+        </button>
       </div>
       <div class="panel editor-fields">
-        <label>Resume name<input [(ngModel)]="draft.title" (ngModelChange)="change()" maxlength="120"></label>
-        <button (click)="create('copy')" [disabled]="busy">Duplicate</button>
-        <button (click)="restoreEdit(false)" [disabled]="!canUndo">Undo edit</button>
-        <button (click)="restoreEdit(true)" [disabled]="!canRedo">Redo edit</button>
-        <p role="status">{{dirty ? 'Changes awaiting save' : 'Autosave enabled'}}</p>
-        <h2>About you</h2>
-        <div class="grid">
-          <label>Full name<input autocomplete="name" [(ngModel)]="profile.name" (ngModelChange)="change()"></label>
-          <label>Email<input type="email" [(ngModel)]="profile.email" (ngModelChange)="change()"></label>
-          <label>Phone<input type="tel" [(ngModel)]="profile.mobileNumber" (ngModelChange)="change()"></label>
-          <label>Location<input [(ngModel)]="profile.address" (ngModelChange)="change()"></label>
-          <label>Target role<input [(ngModel)]="profile.targetRole" (ngModelChange)="change()"></label>
-          <label>Professional link<input type="url" [(ngModel)]="profile.linkedIn" (ngModelChange)="change()"></label>
-          <label>Career stage<select [(ngModel)]="profile.careerStage"
-            (ngModelChange)="profile.fresher = $event === 'Student' || $event === 'Fresher'; change()">
-            <option>Student</option><option>Fresher</option><option>Experienced professional</option>
-            <option>Career change</option><option>Returning to work</option></select></label>
+        <div class="progress-head">
+          Resume completeness <strong>{{ completion }}%</strong>
         </div>
-        <h2>Education</h2>
-        <div class="record" *ngFor="let row of profile.qualification; let i=index">
-          <label>Institution<input [(ngModel)]="row.institutionName" (ngModelChange)="change()"></label>
-          <label>Qualification<input [(ngModel)]="row.department" (ngModelChange)="change()"></label>
-          <label>Passing year<input [(ngModel)]="row.qualificationEndYear" (ngModelChange)="change()"></label>
-          <div class="actions">
-            <button *ngIf="i > 0" (click)="move(profile.qualification,i,-1)">Move up</button>
-            <button (click)="profile.qualification.splice(i,1); change()">Remove education</button>
-          </div>
+        <progress max="100" [value]="completion" aria-label="Resume completeness"></progress>
+        <div class="tip" *ngIf="nextTip && !dismissed">
+          {{ nextTip }} <button aria-label="Dismiss suggestion" (click)="dismissed = true">×</button>
         </div>
-        <button (click)="profile.qualification.push({institutionName:'',department:'',qualificationEndYear:''}); change()">Add education</button>
-        <ng-container *ngIf="!profile.fresher">
-          <h2>Experience</h2>
-          <div class="record" *ngFor="let row of profile.experiences; let i=index">
-            <label>Employer<input [(ngModel)]="row.companyName" (ngModelChange)="change()"></label>
-            <label>Designation<input [(ngModel)]="row.role" (ngModelChange)="change()"></label>
-            <div class="grid">
-              <label>Start date<input type="month" [(ngModel)]="row.experienceYearStartDate" (ngModelChange)="change()"></label>
-              <label *ngIf="!row.currentlyWorking">End date<input type="month" [(ngModel)]="row.experienceYearEndDate" (ngModelChange)="change()"></label>
-            </div>
-            <label><span><input style="width:auto" type="checkbox" [(ngModel)]="row.currentlyWorking" (ngModelChange)="change()"> I work here now</span></label>
-            <label>Responsibilities<textarea [(ngModel)]="row.responsibilities" (ngModelChange)="change()"></textarea></label>
-            <button *ngIf="i > 0" (click)="move(profile.experiences,i,-1)">Move up</button>
-            <button (click)="profile.experiences.splice(i,1); change()">Remove experience</button>
-          </div>
-          <button (click)="profile.experiences.push({companyName:'',role:'',responsibilities:'',experienceYearStartDate:'',experienceYearEndDate:'',currentlyWorking:false}); change()">Add experience</button>
-        </ng-container>
-        <h2>Projects and achievements</h2>
-        <div class="record" *ngFor="let row of profile.collegeProject; let i=index">
-          <label>Project<input [(ngModel)]="row.collegeProjectName" (ngModelChange)="change()"></label>
-          <label>Tools or skills<input [(ngModel)]="row.collegeProjectSkills" (ngModelChange)="change()"></label>
-          <label>Description<textarea [(ngModel)]="row.collegeProjectDescription" (ngModelChange)="change()"></textarea></label>
-          <button *ngIf="i > 0" (click)="move(profile.collegeProject,i,-1)">Move up</button>
-          <button (click)="profile.collegeProject.splice(i,1); change()">Remove project</button>
-        </div>
-        <button (click)="profile.collegeProject.push({collegeProjectName:'',collegeProjectSkills:'',collegeProjectDescription:''}); change()">Add project</button>
-        <div class="record" *ngFor="let row of profile.certificates; let i=index">
-          <label>Certification<input [(ngModel)]="row.courseName" (ngModelChange)="change()"></label>
-          <label>Date completed<input type="month" [(ngModel)]="row.courseEndDate" (ngModelChange)="change()"></label>
-          <button (click)="profile.certificates.splice(i,1); change()">Remove certification</button>
-        </div>
-        <button (click)="profile.certificates.push({courseName:'',courseStartDate:'',courseEndDate:''}); change()">Add certification</button>
-        <div class="record" *ngFor="let row of profile.achievements; let i=index">
-          <label>Achievement or award<input [(ngModel)]="row.achievementsName" (ngModelChange)="change()"></label>
-          <label>Date<input type="month" [(ngModel)]="row.achievementsDate" (ngModelChange)="change()"></label>
-          <button (click)="profile.achievements.splice(i,1); change()">Remove achievement</button>
-        </div>
-        <button (click)="profile.achievements.push({achievementsName:'',achievementsDate:''}); change()">Add achievement</button>
-        <h2>Skills and summary</h2>
-        <label>Languages<input [(ngModel)]="profile.languagesKnown" (ngModelChange)="change()"></label>
-        <label>Career objective<textarea [(ngModel)]="profile.careerObjective" (ngModelChange)="change()"></textarea></label>
-        <label>Skills<textarea [(ngModel)]="profile.skills" (ngModelChange)="change()"></textarea></label>
-        <label>Summary<textarea [(ngModel)]="profile.summary" (ngModelChange)="change()"></textarea></label>
         <div class="actions">
-          <button (click)="write('Summary')" [disabled]="busy">Suggest a summary</button>
-          <button (click)="write('Shorten')" [disabled]="busy">Suggest shorter text</button>
-          <button (click)="write('Correct grammar')" [disabled]="busy">Check summary grammar</button>
-          <button (click)="write('Skill questions')" [disabled]="busy">Explore skills</button>
-          <button *ngIf="undoSummary !== undefined" (click)="profile.summary=undoSummary; undoSummary=undefined; change()">Undo</button>
+          <button (click)="select('Dashboard')">← All resumes</button>
+          <button (click)="create('copy')" [disabled]="busy">
+            {{ conflict ? 'Save as new copy' : 'Duplicate' }}
+          </button>
+          <button (click)="restoreEdit(false)" [disabled]="!canUndo">Undo edit</button>
+          <button (click)="restoreEdit(true)" [disabled]="!canRedo">Redo edit</button>
         </div>
-        <div *ngIf="suggestion" class="record">
-          <label>Review suggestion<textarea [(ngModel)]="suggestion"></textarea></label>
-          <div class="actions"><button (click)="applySummary()">Use as summary</button><button (click)="suggestion=''">Dismiss</button></div>
-        </div>
-        <label>Job description for comparison<textarea [(ngModel)]="context"></textarea></label>
-        <button (click)="analyze()" [disabled]="busy">Review resume quality</button>
-        <div *ngIf="analysis as score" class="record">
-          <p>Completeness score {{score.qualityScore}}/100</p>
-          <ul><li *ngFor="let check of score.checks">{{check.label}} · {{check.passed ? 'Met' : 'Needs attention'}}</li></ul>
-          <p *ngIf="score.matchingTerms.length">Matching terms · {{score.matchingTerms.join(', ')}}</p>
-          <p *ngIf="score.unmatchedTerms.length">Other terms to review · {{score.unmatchedTerms.join(', ')}}</p>
-          <ul *ngIf="score.advice?.length"><li *ngFor="let tip of score.advice">{{tip}}</li></ul>
-        </div>
+        <small>Name is required for PDF generation. Other fields are optional.</small>
+        <details class="block" open>
+          <summary>
+            <span class="mark" aria-hidden="true" [class.done]="checks[0].ok">{{
+              checks[0].ok ? '✓' : '○'
+            }}</span
+            >Personal details
+          </summary>
+          <div class="grid">
+            <label
+              >Full name<input autocomplete="name" [(ngModel)]="profile.name" (ngModelChange)="change()"
+            /></label>
+            <label>Email<input type="email" [(ngModel)]="profile.email" (ngModelChange)="change()" /></label>
+            <label
+              >Phone<input type="tel" [(ngModel)]="profile.mobileNumber" (ngModelChange)="change()"
+            /></label>
+            <label
+              >Location<input
+                placeholder="City, state, country"
+                list="address"
+                [(ngModel)]="profile.address"
+                (ngModelChange)="change()"
+            /></label>
+          </div>
+        </details>
+        <details class="block" open>
+          <summary>
+            <span class="mark" aria-hidden="true" [class.done]="checks[1].ok">{{
+              checks[1].ok ? '✓' : '○'
+            }}</span
+            >Career information
+          </summary>
+          <div class="grid">
+            <label
+              >Target role<input
+                placeholder="Java Developer"
+                list="targetRole"
+                [(ngModel)]="profile.targetRole"
+                (ngModelChange)="change()" /></label
+            ><label
+              >Add industry to target role<select
+                #industry
+                (change)="
+                  profile.targetRole = append(profile.targetRole, industry.value);
+                  industry.value = '';
+                  change()
+                "
+              >
+                <option value="">Choose industry (optional)</option>
+                <option>Technology</option>
+                <option>Financial services</option>
+                <option>Healthcare</option>
+                <option>Education</option>
+                <option>Retail</option>
+              </select></label
+            ><label
+              >Career stage<select
+                [(ngModel)]="profile.careerStage"
+                (ngModelChange)="profile.fresher = $event === 'Student' || $event === 'Fresher'; change()"
+              >
+                <option>Student</option>
+                <option>Fresher</option>
+                <option>Experienced professional</option>
+                <option>Career change</option>
+                <option>Returning to work</option>
+              </select></label
+            >
+          </div>
+        </details>
+        <details class="block" open>
+          <summary>
+            <span class="mark" aria-hidden="true" [class.done]="checks[2].ok">{{
+              checks[2].ok ? '✓' : '○'
+            }}</span
+            >Professional summary
+          </summary>
+          <label
+            >Career objective<textarea
+              placeholder="Describe your career goals."
+              [(ngModel)]="profile.careerObjective"
+              (ngModelChange)="change()"
+            ></textarea></label
+          ><button [disabled]="busy" (click)="improve(profile, 'careerObjective')">Improve writing</button>
+          <div class="record" *ngIf="review && review.row === profile && review.key === 'careerObjective'">
+            <label>Review wording<textarea [(ngModel)]="review.text"></textarea></label
+            ><button (click)="acceptReview()">Use suggestion</button
+            ><button (click)="review = undefined">Dismiss</button>
+          </div>
+          <small class="field-tip"
+            >Try this outline — your role, strongest skills and one example of your work.</small
+          ><label
+            >Summary<textarea
+              placeholder="Outline your strengths and the work you want to do."
+              aria-label="Summary"
+              [(ngModel)]="profile.summary"
+              (ngModelChange)="change()"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button (click)="write('Summary')" [disabled]="busy">Suggest a summary</button>
+            <button (click)="write('Shorten')" [disabled]="busy">Suggest shorter text</button>
+            <button (click)="write('Correct grammar')" [disabled]="busy">Check summary grammar</button>
+            <button (click)="write('Skill questions')" [disabled]="busy">Explore skills</button>
+            <button
+              *ngIf="undoSummary !== undefined"
+              (click)="profile.summary = undoSummary; undoSummary = undefined; change()"
+            >
+              Undo
+            </button>
+          </div>
+          <div *ngIf="suggestion" class="record">
+            <label>Review suggestion<textarea [(ngModel)]="suggestion"></textarea></label>
+            <div class="actions">
+              <button (click)="applySummary()">Use as summary</button
+              ><button (click)="suggestion = ''">Dismiss</button>
+            </div>
+          </div>
+        </details>
+        <ng-template #experience
+          ><details class="block">
+            <summary>
+              <span class="mark" aria-hidden="true" [class.done]="hasEntry(profile.experiences, 'role')">{{
+                hasEntry(profile.experiences, 'role') ? '✓' : '○'
+              }}</span
+              >Work experience
+            </summary>
+            <div class="record" *ngFor="let row of profile.experiences; let i = index">
+              <label>Employer<input [(ngModel)]="row.companyName" (ngModelChange)="change()" /></label>
+              <label
+                >Designation<input
+                  placeholder="Software Engineer"
+                  list="role"
+                  [(ngModel)]="row.role"
+                  (ngModelChange)="change()"
+              /></label>
+              <div class="grid">
+                <label
+                  >Start date<input
+                    type="month"
+                    [(ngModel)]="row.experienceYearStartDate"
+                    (ngModelChange)="change()"
+                /></label>
+                <label *ngIf="!row.currentlyWorking"
+                  >End date<input
+                    type="month"
+                    [(ngModel)]="row.experienceYearEndDate"
+                    (ngModelChange)="change()"
+                /></label>
+              </div>
+              <label
+                ><span
+                  ><input
+                    style="width: auto"
+                    type="checkbox"
+                    [(ngModel)]="row.currentlyWorking"
+                    (ngModelChange)="change()"
+                  />
+                  I work here now</span
+                ></label
+              >
+              <label
+                >Add employment type to designation<select
+                  #kind
+                  (change)="row.role = append(row.role, kind.value); kind.value = ''; change()"
+                >
+                  <option value="">Choose type (optional)</option>
+                  <option>Full-time</option>
+                  <option>Part-time</option>
+                  <option>Contract</option>
+                  <option>Internship</option>
+                  <option>Freelance</option>
+                </select></label
+              >
+              <label
+                >Responsibilities<textarea
+                  placeholder="What did you own, improve or deliver?"
+                  [(ngModel)]="row.responsibilities"
+                  (ngModelChange)="change()"
+                ></textarea></label
+              ><button [disabled]="busy" (click)="improve(row, 'responsibilities')">Improve writing</button>
+              <div class="record" *ngIf="review && review.row === row && review.key === 'responsibilities'">
+                <label>Review wording<textarea [(ngModel)]="review.text"></textarea></label
+                ><button (click)="acceptReview()">Use suggestion</button
+                ><button (click)="review = undefined">Dismiss</button>
+              </div>
+              <button *ngIf="i > 0" (click)="move(profile.experiences, i, -1)">Move up</button>
+              <button (click)="remove(profile.experiences, i)">Remove experience</button>
+            </div>
+            <button
+              (click)="
+                profile.experiences.push({
+                  companyName: '',
+                  role: '',
+                  responsibilities: '',
+                  experienceYearStartDate: '',
+                  experienceYearEndDate: '',
+                  currentlyWorking: false,
+                });
+                change()
+              "
+            >
+              Add experience
+            </button>
+          </details> </ng-template
+        ><ng-container *ngIf="!profile.fresher" [ngTemplateOutlet]="experience"></ng-container>
+        <details class="block">
+          <summary>
+            <span
+              class="mark"
+              aria-hidden="true"
+              [class.done]="hasEntry(profile.qualification, 'department')"
+              >{{ hasEntry(profile.qualification, 'department') ? '✓' : '○' }}</span
+            >Education
+          </summary>
+          <div class="record" *ngFor="let row of profile.qualification; let i = index">
+            <label
+              >Institution<input
+                placeholder="University or college"
+                list="institutionName"
+                [(ngModel)]="row.institutionName"
+                (ngModelChange)="change()"
+            /></label>
+            <label
+              >Qualification<input
+                placeholder="B.Tech Computer Science"
+                list="department"
+                [(ngModel)]="row.department"
+                (ngModelChange)="change()"
+            /></label>
+            <label
+              >Specialization<input
+                placeholder="Computer Science"
+                list="subjects"
+                [(ngModel)]="row.fieldOfStudy"
+                (ngModelChange)="change()"
+            /></label>
+            <label
+              >Start year<input
+                list="qualificationEndYear"
+                [(ngModel)]="row.qualificationStartYear"
+                (ngModelChange)="change()"
+            /></label>
+            <label
+              >Passing year<input
+                placeholder="2026"
+                list="qualificationEndYear"
+                [(ngModel)]="row.qualificationEndYear"
+                (ngModelChange)="change()"
+            /></label>
+            <div class="actions">
+              <button *ngIf="i > 0" (click)="move(profile.qualification, i, -1)">Move up</button>
+              <button (click)="remove(profile.qualification, i)">Remove education</button>
+            </div>
+          </div>
+          <button
+            (click)="
+              profile.qualification.push({ institutionName: '', department: '', qualificationEndYear: '' });
+              change()
+            "
+          >
+            Add education
+          </button>
+        </details>
+        <details class="block">
+          <summary>
+            <span class="mark" aria-hidden="true" [class.done]="checks[3].ok">{{
+              checks[3].ok ? '✓' : '○'
+            }}</span
+            >Skills
+          </summary>
+          <label
+            >Search skills<input
+              #skillsInput
+              list="skills"
+              placeholder="Search or enter a custom skill"
+              (keydown.enter)="chip('skills', skillsInput.value); skillsInput.value = ''"
+          /></label>
+          <button (click)="chip('skills', skillsInput.value); skillsInput.value = ''">Add skill</button>
+          <div class="actions">
+            <button class="tag" *ngFor="let value of tokens('skills')" (click)="chip('skills', value, true)">
+              {{ value }} ×
+            </button>
+          </div>
+          <datalist id="skills">
+            <option
+              *ngFor="let s of technical(profile.targetRole).concat(hints['professional'])"
+              [value]="s"
+            ></option>
+          </datalist>
+          <div *ngFor="let kind of ['Technical', 'Professional']">
+            <small>{{ kind }}</small>
+            <div class="actions">
+              <button
+                *ngFor="let s of kind === 'Technical' ? technical(profile.targetRole) : hints['professional']"
+                (click)="chip('skills', s)"
+              >
+                + {{ s }}
+              </button>
+            </div>
+          </div>
+        </details>
+        <details class="block">
+          <summary>
+            <span
+              class="mark"
+              aria-hidden="true"
+              [class.done]="hasEntry(profile.collegeProject, 'collegeProjectName')"
+              >{{ hasEntry(profile.collegeProject, 'collegeProjectName') ? '✓' : '○' }}</span
+            >Projects
+          </summary>
+          <div class="record" *ngFor="let row of profile.collegeProject; let i = index">
+            <small class="field-tip">{{ rolePrompt }}</small
+            ><label
+              >Project<input
+                placeholder="Inventory Management System"
+                list="collegeProjectName"
+                [(ngModel)]="row.collegeProjectName"
+                (ngModelChange)="change()"
+            /></label>
+            <label
+              >Tools or skills<input
+                placeholder="Java, Spring Boot, MySQL"
+                list="collegeProjectSkills"
+                [(ngModel)]="row.collegeProjectSkills"
+                (ngModelChange)="change()"
+            /></label>
+            <label
+              >Description<textarea
+                placeholder="Describe what you built, your contribution and outcome."
+                [(ngModel)]="row.collegeProjectDescription"
+                (ngModelChange)="change()"
+              ></textarea></label
+            ><button [disabled]="busy" (click)="improve(row, 'collegeProjectDescription')">
+              Improve writing
+            </button>
+            <div
+              class="record"
+              *ngIf="review && review.row === row && review.key === 'collegeProjectDescription'"
+            >
+              <label>Review wording<textarea [(ngModel)]="review.text"></textarea></label
+              ><button (click)="acceptReview()">Use suggestion</button
+              ><button (click)="review = undefined">Dismiss</button>
+            </div>
+            <button *ngIf="i > 0" (click)="move(profile.collegeProject, i, -1)">Move up</button>
+            <button (click)="remove(profile.collegeProject, i)">Remove project</button>
+          </div>
+          <button
+            (click)="
+              profile.collegeProject.push({
+                collegeProjectName: '',
+                collegeProjectSkills: '',
+                collegeProjectDescription: '',
+              });
+              change()
+            "
+          >
+            Add project
+          </button>
+        </details>
+        <ng-container *ngIf="profile.fresher" [ngTemplateOutlet]="experience"></ng-container>
+        <details class="block">
+          <summary>
+            <span
+              class="mark"
+              aria-hidden="true"
+              [class.done]="hasEntry(profile.certificates, 'courseName')"
+              >{{ hasEntry(profile.certificates, 'courseName') ? '✓' : '○' }}</span
+            >Certifications
+          </summary>
+          <div class="record" *ngFor="let row of profile.certificates; let i = index">
+            <label
+              >Certification<input
+                placeholder="Certification and issuer"
+                list="courseName"
+                [(ngModel)]="row.courseName"
+                (ngModelChange)="change()"
+            /></label>
+            <label
+              >Add issuer to certification<input #issuer list="issuers" placeholder="e.g. Microsoft" /></label
+            ><button
+              (click)="
+                row.courseName = append(row.courseName, issuer.value.trim()); issuer.value = ''; change()
+              "
+            >
+              Include issuer
+            </button>
+            <label
+              >Start date<input
+                type="month"
+                [(ngModel)]="row.courseStartDate"
+                (ngModelChange)="change()" /></label
+            ><label
+              >Date completed<input type="month" [(ngModel)]="row.courseEndDate" (ngModelChange)="change()"
+            /></label>
+            <button (click)="remove(profile.certificates, i)">Remove certification</button>
+          </div>
+          <button
+            (click)="
+              profile.certificates.push({ courseName: '', courseStartDate: '', courseEndDate: '' }); change()
+            "
+          >
+            Add certification
+          </button>
+        </details>
+        <details class="block">
+          <summary>
+            <span
+              class="mark"
+              aria-hidden="true"
+              [class.done]="hasEntry(profile.achievements, 'achievementsName')"
+              >{{ hasEntry(profile.achievements, 'achievementsName') ? '✓' : '○' }}</span
+            >Achievements
+          </summary>
+          <div class="record" *ngFor="let row of profile.achievements; let i = index">
+            <label
+              >Achievement or award<input
+                placeholder="Describe the recognition or impact"
+                [(ngModel)]="row.achievementsName"
+                (ngModelChange)="change()" /></label
+            ><button [disabled]="busy" (click)="improve(row, 'achievementsName')">Improve writing</button>
+            <div class="record" *ngIf="review && review.row === row && review.key === 'achievementsName'">
+              <label>Review wording<textarea [(ngModel)]="review.text"></textarea></label
+              ><button (click)="acceptReview()">Use suggestion</button
+              ><button (click)="review = undefined">Dismiss</button>
+            </div>
+            <label
+              >Date<input type="month" [(ngModel)]="row.achievementsDate" (ngModelChange)="change()"
+            /></label>
+            <button (click)="remove(profile.achievements, i)">Remove achievement</button>
+          </div>
+          <button
+            (click)="profile.achievements.push({ achievementsName: '', achievementsDate: '' }); change()"
+          >
+            Add achievement
+          </button>
+        </details>
+        <details class="block">
+          <summary>
+            <span class="mark" aria-hidden="true" [class.done]="profile.languagesKnown">{{
+              profile.languagesKnown ? '✓' : '○'
+            }}</span
+            >Languages
+          </summary>
+          <label
+            >Languages<input
+              #languagesKnownInput
+              list="languagesKnown"
+              placeholder="e.g. English – Fluent"
+              (keydown.enter)="addLanguage(languagesKnownInput)"
+          /></label>
+          <label
+            >Proficiency (optional)<select [(ngModel)]="proficiency">
+              <option value="">No level</option>
+              <option>Basic</option>
+              <option>Conversational</option>
+              <option>Professional</option>
+              <option>Fluent</option>
+              <option>Native</option>
+            </select></label
+          >
+          <button (click)="addLanguage(languagesKnownInput)">Add language</button>
+          <div class="actions">
+            <button
+              class="tag"
+              *ngFor="let value of tokens('languagesKnown')"
+              (click)="chip('languagesKnown', value, true)"
+            >
+              {{ value }} ×
+            </button>
+          </div>
+        </details>
+        <details class="block">
+          <summary>
+            <span class="mark" aria-hidden="true" [class.done]="profile.linkedIn">{{
+              profile.linkedIn ? '✓' : '○'
+            }}</span
+            >Additional information
+          </summary>
+          <label
+            >Professional link<input
+              type="url"
+              placeholder="https://linkedin.com/in/your-name"
+              [(ngModel)]="profile.linkedIn"
+              (ngModelChange)="change()" /></label
+          ><small class="field-tip"
+            >Use a LinkedIn, GitHub or portfolio URL, such as https://github.com/your-name.</small
+          ><label>Job description for comparison<textarea [(ngModel)]="context"></textarea></label>
+          <button (click)="analyze()" [disabled]="busy">Review resume quality</button>
+          <div *ngIf="analysis as score" class="record">
+            <p>Completeness score {{ score.qualityScore }}/100</p>
+            <ul>
+              <li *ngFor="let check of score.checks">
+                {{ check.label }} · {{ check.passed ? 'Met' : 'Needs attention' }}
+              </li>
+            </ul>
+            <p *ngIf="score.matchingTerms.length">Matching terms · {{ score.matchingTerms.join(', ') }}</p>
+            <p *ngIf="score.unmatchedTerms.length">
+              Other terms to review · {{ score.unmatchedTerms.join(', ') }}
+            </p>
+            <ul *ngIf="score.advice?.length">
+              <li *ngFor="let tip of score.advice">{{ tip }}</li>
+            </ul>
+          </div>
+        </details>
+        <datalist *ngFor="let list of hints | keyvalue" [id]="list.key">
+          <option *ngFor="let value of list.value" [value]="value"></option>
+        </datalist>
       </div>
       <div class="panel editor-preview">
-        <h2>Resume preview</h2>
-        <div class="grid">
-          <label>Template<select aria-label="Template" [(ngModel)]="profile.templateName" (ngModelChange)="change()">
-            <option value="Accessible">Accessible single column</option>
-            <optgroup *ngFor="let group of templateGroups" [label]="group.name">
-              <option *ngFor="let template of group.templates">{{template}}</option>
-            </optgroup>
-          </select></label>
-          <label>Page limit<select [(ngModel)]="profile.maxPages" (ngModelChange)="change()"><option [ngValue]="1">One page</option><option [ngValue]="2">Two pages</option><option [ngValue]="20">Multiple pages</option></select></label>
-        </div>
-        <label *ngIf="profile.templateName !== 'Accessible'"><span><input style="width:auto" type="checkbox" [(ngModel)]="profile.includePersonalDetails" (ngModelChange)="change()"> Include optional personal details</span></label>
-        <details *ngIf="profile.templateName === 'Accessible'">
-          <summary>Customize design and sections</summary>
+        <h2>
+          Live preview
+          <small>A4 · {{ job?.pages ? job?.pages + ' page(s)' : 'Counted after generation' }}</small>
+        </h2>
+        <details open>
+          <summary>Resume design</summary>
           <div class="grid">
-            <label>Typeface<select aria-label="Typeface" [(ngModel)]="design.font" (ngModelChange)="change()"><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
-            <label>Heading color<input type="color" [(ngModel)]="design.color" (ngModelChange)="change()"></label>
-            <label>Responsibility format<select [(ngModel)]="design.bulletStyle" (ngModelChange)="change()"><option value="text">Paragraphs</option><option value="bullets">Bullets</option><option value="numbered">Numbered list</option></select></label>
-            <label>Profile photo<input type="file" accept="image/jpeg,image/png" (change)="setPhoto($event)"></label>
+            <label
+              >Template<select
+                aria-label="Template"
+                [(ngModel)]="profile.templateName"
+                (ngModelChange)="change()"
+              >
+                <option value="Accessible">Accessible single column</option>
+                <optgroup *ngFor="let group of templateGroups" [label]="group.name">
+                  <option *ngFor="let template of group.templates">{{ template }}</option>
+                </optgroup>
+              </select></label
+            >
+            <label
+              >Page limit<select [(ngModel)]="profile.maxPages" (ngModelChange)="change()">
+                <option [ngValue]="1">One page</option>
+                <option [ngValue]="2">Two pages</option>
+                <option [ngValue]="20">Multiple pages</option>
+              </select></label
+            >
           </div>
-          <button *ngIf="design.photo" (click)="design.photo=''; change()">Remove photo</button>
-          <ol>
-            <li *ngFor="let section of design.order; index as index">
-              <div class="actions">
-                <label><span><input style="width:auto" type="checkbox" [ngModel]="!design.hidden.includes(section)" (ngModelChange)="showSection(section,$event)"> {{sections[section]}}</span></label>
-                <button [disabled]="index === 0" (click)="move(design.order,index,-1)" [attr.aria-label]="'Move ' + sections[section] + ' up'">↑</button>
-                <button [disabled]="index === design.order.length - 1" (click)="move(design.order,index,1)" [attr.aria-label]="'Move ' + sections[section] + ' down'">↓</button>
-              </div>
-            </li>
-          </ol>
+          <label *ngIf="profile.templateName !== 'Accessible'"
+            ><span
+              ><input
+                style="width: auto"
+                type="checkbox"
+                [(ngModel)]="profile.includePersonalDetails"
+                (ngModelChange)="change()"
+              />
+              Include optional personal details</span
+            ></label
+          >
+          <details *ngIf="profile.templateName === 'Accessible'">
+            <summary>Customize design and sections</summary>
+            <div class="grid">
+              <label
+                >Typeface<select aria-label="Typeface" [(ngModel)]="design.font" (ngModelChange)="change()">
+                  <option value="sans">Sans serif</option>
+                  <option value="serif">Serif</option>
+                  <option value="mono">Monospace</option>
+                </select></label
+              >
+              <label
+                >Heading color<input type="color" [(ngModel)]="design.color" (ngModelChange)="change()"
+              /></label>
+              <label
+                >Responsibility format<select [(ngModel)]="design.bulletStyle" (ngModelChange)="change()">
+                  <option value="text">Paragraphs</option>
+                  <option value="bullets">Bullets</option>
+                  <option value="numbered">Numbered list</option>
+                </select></label
+              >
+              <label
+                >Profile photo<input type="file" accept="image/jpeg,image/png" (change)="setPhoto($event)"
+              /></label>
+            </div>
+            <button *ngIf="design.photo" (click)="design.photo = ''; change()">Remove photo</button>
+            <ol>
+              <li *ngFor="let section of design.order; index as index">
+                <div class="actions">
+                  <label
+                    ><span
+                      ><input
+                        style="width: auto"
+                        type="checkbox"
+                        [ngModel]="!design.hidden.includes(section)"
+                        (ngModelChange)="showSection(section, $event)"
+                      />
+                      {{ sections[section] }}</span
+                    ></label
+                  >
+                  <button
+                    [disabled]="index === 0"
+                    (click)="move(design.order, index, -1)"
+                    [attr.aria-label]="'Move ' + sections[section] + ' up'"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    [disabled]="index === design.order.length - 1"
+                    (click)="move(design.order, index, 1)"
+                    [attr.aria-label]="'Move ' + sections[section] + ' down'"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </li>
+            </ol>
+          </details>
         </details>
-        <label>Preview zoom<select [ngModel]="previewZoom" (ngModelChange)="zoomPreview($event)"><option [ngValue]="75">75%</option><option [ngValue]="100">100%</option><option [ngValue]="125">125%</option><option [ngValue]="150">150%</option></select></label>
-        <iframe *ngIf="preview" title="Resume preview" sandbox [src]="preview"></iframe>
+        <div class="actions">
+          <button (click)="fit(sheet.clientWidth)">Fit to width</button
+          ><label
+            >Preview zoom<select [ngModel]="previewZoom" (ngModelChange)="zoomPreview($event)">
+              <option *ngIf="![75, 100, 125, 150].includes(previewZoom)" [ngValue]="previewZoom">
+                {{ previewZoom }}%
+              </option>
+              <option [ngValue]="75">75%</option>
+              <option [ngValue]="100">100%</option>
+              <option [ngValue]="125">125%</option>
+              <option [ngValue]="150">150%</option>
+            </select></label
+          >
+        </div>
+        <div #sheet class="sheet">
+          <iframe *ngIf="preview" title="Resume preview" sandbox [src]="preview"></iframe>
+        </div>
         <p *ngIf="!preview">Add your name to open the preview.</p>
-        <button class="primary" [disabled]="busy || !profile.name.trim()" (click)="generate()">Prepare PDF</button>
-        <p *ngIf="job as current" role="status">{{current.state}} <span *ngIf="current.pages">· {{current.pages}} page(s)</span></p>
+
+        <p *ngIf="job as current" role="status">
+          {{ current.state }} <span *ngIf="current.pages">· {{ current.pages }} page(s)</span>
+        </p>
         <div class="actions" *ngIf="job?.failure_reason === 'PAGE_LIMIT'">
-          <button (click)="profile.maxPages=profile.maxPages === 1 ? 2 : 20; change()">Use more pages</button>
+          <button (click)="profile.maxPages = profile.maxPages === 1 ? 2 : 20; change()">
+            Use more pages
+          </button>
           <button (click)="write('Shorten')" [disabled]="busy">Suggest shorter text</button>
         </div>
         <h3 *ngIf="versions.length">PDF versions</h3>
         <div class="actions record" *ngFor="let version of versions">
-          <span>Revision {{version.revision}} · {{version.state}}</span>
-          <button *ngIf="version.state === 'COMPLETED'" (click)="printPreview(version.job_id)" [disabled]="busy">Review print preview</button>
-          <button *ngIf="version.state === 'COMPLETED'" (click)="checkPrint(version.job_id)" [disabled]="busy">Check PDF readability</button>
-          <button *ngIf="version.purchased_at" (click)="download(version.job_id)" [disabled]="busy">Download</button>
-          <button *ngIf="version.state === 'COMPLETED' && !version.purchased_at" (click)="purchase(version.job_id)" [disabled]="busy">Use one credit</button>
+          <span>Revision {{ version.revision }} · {{ version.state }}</span>
+          <button
+            *ngIf="version.state === 'COMPLETED'"
+            (click)="printPreview(version.job_id)"
+            [disabled]="busy"
+          >
+            Review print preview
+          </button>
+          <button
+            *ngIf="version.state === 'COMPLETED'"
+            (click)="checkPrint(version.job_id)"
+            [disabled]="busy"
+          >
+            Check PDF readability
+          </button>
+          <button *ngIf="version.purchased_at" (click)="download(version.job_id)" [disabled]="busy">
+            Download PDF
+          </button>
+          <button
+            *ngIf="version.state === 'COMPLETED' && !version.purchased_at"
+            (click)="purchase(version.job_id)"
+            [disabled]="busy"
+          >
+            Use one credit
+          </button>
         </div>
         <section *ngIf="printAnalysis as report" aria-label="PDF readability">
           <h3>PDF readability</h3>
-          <p>{{report.pages}} page(s). These checks measure PDF readability for automated tools.</p>
-          <ul><li *ngFor="let check of report.checks">{{check.label}} · {{check.passed ? 'Passed' : 'Review'}}</li></ul>
+          <p>{{ report.pages }} page(s). These checks measure PDF readability for automated tools.</p>
+          <ul>
+            <li *ngFor="let check of report.checks">
+              {{ check.label }} · {{ check.passed ? 'Passed' : 'Review' }}
+            </li>
+          </ul>
         </section>
       </div>
     </section>
     <section *ngIf="tab === 'Find Jobs' || tab === 'Saved Jobs'">
       <form class="actions" (ngSubmit)="searchPage(0)">
-        <label>Job title or skill<input name="keyword" [(ngModel)]="keyword"></label>
-        <label>Location<input name="location" [(ngModel)]="location"></label>
+        <label>Job title or skill<input name="keyword" [(ngModel)]="keyword" /></label>
+        <label>Location<input name="location" [(ngModel)]="location" /></label>
         <button class="primary" type="submit">Search</button>
       </form>
       <p *ngIf="!listings.length">No available jobs match this search.</p>
       <article class="panel record" *ngFor="let listing of listings">
-        <h2>{{listing.title}}</h2><p>{{listing.company}} · {{listing.location}} · {{listing.source}}</p>
+        <h2>{{ listing.title }}</h2>
+        <p>{{ listing.company }} · {{ listing.location }} · {{ listing.source }}</p>
         <div class="actions">
-          <button (click)="saveListing(listing)">{{listing.saved ? 'Remove from saved' : 'Save job'}}</button>
-          <a *ngIf="safeLink(listing.application_url) as url" [href]="url" target="_blank" rel="noopener noreferrer">Open employer application</a>
-          <button (click)="track(listing.id,'STARTED')">Track application</button>
+          <button (click)="saveListing(listing)">
+            {{ listing.saved ? 'Remove from saved' : 'Save job' }}
+          </button>
+          <a
+            *ngIf="safeLink(listing.application_url) as url"
+            [href]="url"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Open employer application</a
+          >
+          <button (click)="track(listing.id, 'STARTED')">Track application</button>
         </div>
       </article>
-      <button *ngIf="page > 0" (click)="searchPage(page-1)">Previous</button>
-      <button *ngIf="listings.length === 30" (click)="searchPage(page+1)">Next</button>
+      <button *ngIf="page > 0" (click)="searchPage(page - 1)">Previous</button>
+      <button *ngIf="listings.length === 30" (click)="searchPage(page + 1)">Next</button>
     </section>
     <section *ngIf="tab === 'My Applications'">
       <p *ngIf="!applications.length && !hurecomHistory.length">You have no tracked applications.</p>
       <div *ngIf="hurecomHistory.length">
         <h2>Previous HURECOM applications</h2>
         <div *ngFor="let row of hurecomHistory" class="record">
-          <strong>{{row.reference}}</strong>
-          <p>{{row.location}} · Recorded status {{row.recordedStatus || 'Unavailable'}}</p>
+          <strong>{{ row.reference }}</strong>
+          <p>{{ row.location }} · Recorded status {{ row.recordedStatus || 'Unavailable' }}</p>
         </div>
       </div>
       <div *ngFor="let row of applications" class="panel record">
-        <h2>{{row.title}}</h2><p>{{row.company}} · Status entered by you</p>
-        <label>Status<select [ngModel]="row.status" (ngModelChange)="track(row.job_id,$event)">
-          <option value="STARTED">Application started</option><option value="APPLIED">Applied</option>
-          <option value="SHORTLISTED">Shortlisted</option><option value="INTERVIEW">Interview scheduled</option>
-          <option value="SELECTED">Selected</option><option value="REJECTED">Rejected</option>
-          <option value="WITHDRAWN">Withdrawn</option><option value="CLOSED">Closed</option>
-        </select></label>
+        <h2>{{ row.title }}</h2>
+        <p>{{ row.company }} · Status entered by you</p>
+        <label
+          >Status<select [ngModel]="row.status" (ngModelChange)="track(row.job_id, $event)">
+            <option value="STARTED">Application started</option>
+            <option value="APPLIED">Applied</option>
+            <option value="SHORTLISTED">Shortlisted</option>
+            <option value="INTERVIEW">Interview scheduled</option>
+            <option value="SELECTED">Selected</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="WITHDRAWN">Withdrawn</option>
+            <option value="CLOSED">Closed</option>
+          </select></label
+        >
       </div>
     </section>
-    <section *ngIf="tab === 'Cover Letters' || tab === 'Interview Preparation' || tab === 'AI Career Assistant'" class="panel">
-      <label>Describe the role and the experience you want to use<textarea [(ngModel)]="context"></textarea></label>
-      <button class="primary" [disabled]="busy"
-        (click)="write(tab === 'Cover Letters' ? 'Cover letter' : tab === 'Interview Preparation' ? 'Interview questions' : 'Career guidance')">Get a suggestion</button>
-      <button *ngIf="tab === 'AI Career Assistant'" [disabled]="busy" (click)="write('LinkedIn')">Draft LinkedIn content</button>
-      <button *ngIf="tab === 'AI Career Assistant'" (click)="context=''; suggestion=''">New chat</button>
+    <section
+      *ngIf="tab === 'Cover Letters' || tab === 'Interview Preparation' || tab === 'AI Career Assistant'"
+      class="panel"
+    >
+      <label
+        >Describe the role and the experience you want to use<textarea [(ngModel)]="context"></textarea>
+      </label>
+      <button
+        class="primary"
+        [disabled]="busy"
+        (click)="
+          write(
+            tab === 'Cover Letters'
+              ? 'Cover letter'
+              : tab === 'Interview Preparation'
+                ? 'Interview questions'
+                : 'Career guidance'
+          )
+        "
+      >
+        Get a suggestion
+      </button>
+      <button *ngIf="tab === 'AI Career Assistant'" [disabled]="busy" (click)="write('LinkedIn')">
+        Draft LinkedIn content
+      </button>
+      <button *ngIf="tab === 'AI Career Assistant'" (click)="context = ''; suggestion = ''">New chat</button>
       <div *ngIf="suggestion">
         <label>Review suggestion<textarea [(ngModel)]="suggestion" rows="10"></textarea></label>
         <ng-container *ngIf="tab === 'Interview Preparation'">
           <label>Your practice answer<textarea [(ngModel)]="practiceAnswer"></textarea></label>
-          <button [disabled]="busy || !practiceAnswer.trim()" (click)="write('Interview feedback')">Get answer feedback</button>
+          <button [disabled]="busy || !practiceAnswer.trim()" (click)="write('Interview feedback')">
+            Get answer feedback
+          </button>
         </ng-container>
-        <label>Save as<input maxlength="120" [(ngModel)]="workTitle"></label>
+        <label>Save as<input maxlength="120" [(ngModel)]="workTitle" /></label>
         <button [disabled]="busy" (click)="saveWork()">Save suggestion</button>
       </div>
       <article class="record" *ngFor="let work of savedWork">
-        <strong>{{work.title}}</strong>
-        <div class="actions"><button (click)="suggestion=work.body">Open</button>
-          <button (click)="removeWork(work.id)" [disabled]="busy">Remove</button></div>
+        <strong>{{ work.title }}</strong>
+        <div class="actions">
+          <button (click)="suggestion = work.body">Open</button>
+          <button (click)="removeWork(work.id)" [disabled]="busy">Remove</button>
+        </div>
       </article>
     </section>
     <section *ngIf="tab === 'Payments and Downloads'">
-      <div class="actions"><a routerLink="/candidate/credit-history">Credit usage</a><button (click)="select('My Resumes')">Open resume versions</button></div>
+      <div class="actions">
+        <a routerLink="/candidate/credit-history">Credit usage</a
+        ><button (click)="select('My Resumes')">Open resume versions</button>
+      </div>
       <form class="actions" (ngSubmit)="topUp()">
-        <label>Top-up amount (₹)<input name="amount" type="number" min="10" step="1" [(ngModel)]="topUpAmount"></label>
+        <label
+          >Top-up amount (₹)<input name="amount" type="number" min="10" step="1" [(ngModel)]="topUpAmount"
+        /></label>
         <button class="primary" type="submit" [disabled]="busy">Open checkout</button>
       </form>
       <p *ngIf="!payments.length">No payment orders to display.</p>
       <div *ngFor="let payment of payments" class="record actions">
-        <span>{{payment.created_date | date}} · {{payment.amount/100 | currency:'INR'}} · {{payment.status}}</span>
-        <button *ngIf="payment.status !== 'completed'" [disabled]="busy" (click)="recoverPayment(payment.order_id)">Check payment</button>
+        <span
+          >{{ payment.created_date | date }} · {{ payment.amount / 100 | currency: 'INR' }} ·
+          {{ payment.status }}</span
+        >
+        <button
+          *ngIf="payment.status !== 'completed'"
+          [disabled]="busy"
+          (click)="recoverPayment(payment.order_id)"
+        >
+          Check payment
+        </button>
       </div>
     </section>
-    <section *ngIf="tab === 'Settings'" class="actions"><a routerLink="/candidate/view-account">Account settings</a>
-      <label><span><input style="width:auto" type="checkbox" [ngModel]="recruiterVisible" (ngModelChange)="visibility($event)">
-        Share future profile updates with HURECOM recruiters</span></label><button (click)="logout()">Sign out</button></section>
+    <section *ngIf="tab === 'Settings'" class="actions">
+      <a routerLink="/candidate/view-account">Account settings</a>
+      <label
+        ><span
+          ><input
+            style="width: auto"
+            type="checkbox"
+            [ngModel]="recruiterVisible"
+            (ngModelChange)="visibility($event)"
+          />
+          Share future profile updates with HURECOM recruiters</span
+        ></label
+      ><button (click)="logout()">Sign out</button>
+    </section>
   </main>
 </div>

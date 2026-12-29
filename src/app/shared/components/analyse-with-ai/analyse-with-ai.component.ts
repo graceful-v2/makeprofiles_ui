@@ -185,7 +185,7 @@ export class AnalyseWithAiComponent {
   goToHome() {
     this.gs.setNavigate(true);
 
-    this.router.navigate(['candidate']);
+    this.router.navigate(['/career']);
   }
 
   getCharacterCount(text: string): number {

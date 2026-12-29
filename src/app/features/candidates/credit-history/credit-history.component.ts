@@ -31,7 +31,7 @@ export class CreditHistoryComponent {
     this.getSumAvailableCredits();
   }
   goBack() {
-    this.router.navigate(['candidate']);
+    this.router.navigate(['/career'], {queryParams: {view: 'Payments and Downloads'}});
   }
 
   onPageChange(event: any) {
