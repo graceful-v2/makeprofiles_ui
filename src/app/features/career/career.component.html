@@ -92,6 +92,9 @@
         Generate PDF
       </button>
     </div>
+    <label *ngIf="(tab === 'My Resumes' && active) || tab === 'Cover Letters' || tab === 'Interview Preparation' || tab === 'AI Career Assistant'">
+      <input type="checkbox" [(ngModel)]="useAi" /> Use optional AI for writing (sends writing context to the configured provider)
+    </label>
     <p *ngIf="message" class="notice" role="status">{{ message }}</p>
     <p *ngIf="busy" role="status">Working…</p>
     <section *ngIf="tab === 'Dashboard' || (tab === 'My Resumes' && !active)">
@@ -822,6 +825,7 @@
           <button *ngIf="version.purchased_at" (click)="download(version.job_id)" [disabled]="busy">
             Download PDF
           </button>
+          <button *ngIf="version.purchased_at" (click)="download(version.job_id, true)" [disabled]="busy">Download DOCX</button>
           <button
             *ngIf="version.state === 'COMPLETED' && !version.purchased_at"
             (click)="purchase(version.job_id)"
