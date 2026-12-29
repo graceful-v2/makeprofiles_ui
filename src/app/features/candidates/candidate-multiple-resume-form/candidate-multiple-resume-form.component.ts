@@ -2366,7 +2366,7 @@ export class CandidateMultipleResumeFormComponent {
   }
 
   goBack() {
-    this.router.navigate(['/user-decision']);
+    this.router.navigate(['/career']);
   }
 
   checkAllDetailsMandatoryForFreshers(): boolean {

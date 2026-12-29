@@ -1885,7 +1885,7 @@ export class PreviewAndCreateResumeComponent {
   }
 
   backToHome() {
-    this.router.navigate(['candidate']);
+    this.router.navigate(['/career']);
   }
 
   closePopup(event: any) {

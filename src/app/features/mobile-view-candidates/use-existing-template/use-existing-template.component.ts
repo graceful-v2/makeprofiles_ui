@@ -112,7 +112,7 @@ export class UseExistingTemplateComponent {
   }
 
   goBack() {
-    this.router.navigate(['mob-candidate']);
+    this.router.navigate(['/career']);
   }
 
   onPageChangeTemplate(event: any) {

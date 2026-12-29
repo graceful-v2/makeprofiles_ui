@@ -39,7 +39,7 @@ export class MobileCreditHistoryComponent {
   }
 
   goBack() {
-    this.router.navigate(['mob-candidate']);
+    this.router.navigate(['/career'], {queryParams: {view: 'Payments and Downloads'}});
   }
 
   getCreditHistory() {

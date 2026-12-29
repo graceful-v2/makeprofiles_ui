@@ -2432,7 +2432,7 @@ export class MobileCandidateMultipleResumeFormComponent {
   }
 
   goBack() {
-    this.router.navigate(['mob-candidate']);
+    this.router.navigate(['/career']);
   }
 
   checkAllDetailsMandatoryForFreshers(): boolean {

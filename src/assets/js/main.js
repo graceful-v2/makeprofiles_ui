@@ -152,7 +152,7 @@
    * Scroll with ofset on page load with hash links in the url
    */
   window.addEventListener('load', () => {
-    if (window.location.hash) {
+    if (window.location.hash && !window.location.hash.startsWith('#/')) {
       if (select(window.location.hash)) {
         scrollto(window.location.hash)
       }

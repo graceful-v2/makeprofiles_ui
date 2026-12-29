@@ -1279,7 +1279,7 @@ export class MobileCreateCandidatesComponent {
     ) {
       this.gs.setCandidateImage(this.candidateImageUrl);
     }
-    this.router.navigate(['mob-candidate']);
+    this.router.navigate(['/career']);
   }
 
   getCandidates() {

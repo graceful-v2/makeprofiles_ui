@@ -47,13 +47,7 @@ export class CommonDecisionComponent {
   }
 
   goBack() {
-     const sourse = this.isMobileDevice();
-    if (sourse) {
-      this.router.navigate(['mob-candidate']);
-    }
-    else {
-      this.router.navigate(['candidate']);
-    }
+    this.router.navigate(['/career']);
   }
 
 }

@@ -1428,7 +1428,7 @@ export class CandidateCommonDetailsComponent {
   }
 
   home() {
-    this.router.navigate(['candidate']);
+    this.router.navigate(['/career']);
   }
 
   getNationalityList() {
