@@ -120,7 +120,6 @@ interface Analysis {
   styleUrls: ['./career.component.css'],
 })
 export class CareerComponent implements OnInit, OnDestroy {
-  useAi = false;
   readonly palettes = palettes;
   readonly hints = hints;
   readonly technical = technical;
@@ -244,7 +243,6 @@ export class CareerComponent implements OnInit, OnDestroy {
         const result = await this.call<{ suggestion: string }>('POST', 'career/writing', {
           operation: key === 'careerObjective' ? 'Career objective' : 'Improve',
           context: JSON.stringify({ field: key, text: row[key], role: this.profile.targetRole }),
-          useAi: this.useAi,
         });
         this.review = { row, key, text: result.suggestion };
       } catch {
@@ -795,17 +793,17 @@ export class CareerComponent implements OnInit, OnDestroy {
     });
   }
 
-  download(id: string, docx = false) {
+  download(id: string) {
     return this.work(async () => {
       const pdf = await firstValueFrom(
         this.http
-          .get(environment.restUrl + '/career/resumes/jobs/' + id + (docx ? '/download-docx' : '/download'), { responseType: 'blob' })
+          .get(environment.restUrl + '/career/resumes/jobs/' + id + '/download', { responseType: 'blob' })
           .pipe(timeout(30_000)),
       );
       const url = URL.createObjectURL(pdf);
       const a = document.createElement('a');
       a.href = url;
-      a.download = docx ? 'resume.docx' : 'resume.pdf';
+      a.download = 'resume.pdf';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     });
@@ -869,7 +867,6 @@ export class CareerComponent implements OnInit, OnDestroy {
           : '';
       const result = await this.call<{ suggestion: string }>('POST', 'career/writing', {
         operation,
-        useAi: this.useAi,
         context: resumeFacts + '\n' + this.context + practice,
       });
       this.suggestion = result.suggestion;
