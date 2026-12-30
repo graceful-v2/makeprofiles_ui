@@ -11,6 +11,8 @@ import { LoaderService } from 'src/app/services/loader.service';
   styleUrl: './credit-history.component.css',
 })
 export class CreditHistoryComponent {
+  readonly mode = localStorage.getItem('mp.mode') || 'System';
+  readonly accent = localStorage.getItem('mp.appearance') || '0';
   currentPage: number = 1;
   maxLimitPerPage: number = 10;
   totalRecords!: number;
@@ -18,20 +20,21 @@ export class CreditHistoryComponent {
   availableCredits: any;
   totalCreditsAvailable: number = 0;
   balanceCredits: any;
-  dataLoaded: boolean = true;
+  dataLoaded: boolean = false;
+  failed = false;
   constructor(
     private router: Router,
     private api: ApiService,
     private loader: LoaderService,
-    public gs: GlobalService
-  ) { }
+    public gs: GlobalService,
+  ) {}
 
   ngOnInit() {
     this.getCreditHistory();
     this.getSumAvailableCredits();
   }
   goBack() {
-    this.router.navigate(['/career'], {queryParams: {view: 'Payments and Downloads'}});
+    this.router.navigate(['/career'], { queryParams: { view: 'Payments and Downloads' } });
   }
 
   onPageChange(event: any) {
@@ -42,6 +45,7 @@ export class CreditHistoryComponent {
 
   getCreditHistory() {
     this.dataLoaded = false;
+    this.failed = false;
     const id = sessionStorage.getItem('userId');
 
     const route = 'credits/credit-history';
@@ -53,17 +57,18 @@ export class CreditHistoryComponent {
     this.api.create(route, payload).subscribe({
       next: (response) => {
         this.dataLoaded = true;
-        if (response?.results.length > 0) {
+        this.availableCredits = [];
+        if (response?.results?.length > 0) {
           this.availableCredits = response?.results as any;
           this.totalCreditsAvailable = this.availableCredits.reduce(
-            (sum: any, credit: { creditAvailable: any }) =>
-              sum + (credit.creditAvailable || 0),
-            0
+            (sum: any, credit: { creditAvailable: any }) => sum + (credit.creditAvailable || 0),
+            0,
           );
         }
         this.totalRecords = response?.totalRecords;
       },
-      error: (error) => {
+      error: () => {
+        this.failed = true;
         this.dataLoaded = true;
       },
     });

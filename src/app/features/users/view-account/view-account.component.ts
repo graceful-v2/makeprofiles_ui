@@ -10,12 +10,14 @@ import { Router } from '@angular/router';
   styleUrl: './view-account.component.css',
 })
 export class ViewAccountComponent {
+  readonly mode = localStorage.getItem('mp.mode') || 'System';
+  readonly accent = localStorage.getItem('mp.appearance') || '0';
   userId: any;
   user: any;
   constructor(
     public gs: GlobalService,
     private api: ApiService,
-    private router: Router
+    private router: Router,
   ) {}
 
   ngOnInit() {
@@ -37,11 +39,6 @@ export class ViewAccountComponent {
     this.router.navigate(['candidate/view-account/edit-user']);
   }
   goBack() {
-    this.router.navigate(['/career'], {queryParams: {view: 'Settings'}});
-  }
-  showPassword: boolean = false;
-
-  togglePassword() {
-    this.showPassword = !this.showPassword;
+    this.router.navigate(['/career'], { queryParams: { view: 'Settings' } });
   }
 }

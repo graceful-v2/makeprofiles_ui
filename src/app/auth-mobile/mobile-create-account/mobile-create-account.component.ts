@@ -1,3 +1,4 @@
+import {clearLocalDataExceptAppearance} from '../../services/workspace-preferences';
 import { Component } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -96,7 +97,7 @@ export class MobileCreateAccountComponent {
       this.api.retrieve(route, postData).subscribe({
         next: (response) => {
 
-          localStorage.clear();
+          clearLocalDataExceptAppearance();
           this.gs.navigate.next(false);
 
           this.loadingFlag = false;

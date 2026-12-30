@@ -1,3 +1,4 @@
+import {clearLocalDataExceptAppearance} from '../../services/workspace-preferences';
 declare var google: any;
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, ViewChild } from '@angular/core';
@@ -80,7 +81,7 @@ export class CreateAccountComponent {
         next: (response) => {
           this.loadingFlag = false;
 
-          localStorage.clear();
+          clearLocalDataExceptAppearance();
           this.gs.navigate.next(false);
           // const customer = response as any;
           // this.gs.openLogin('Success', 'Your Account Created Successfully');

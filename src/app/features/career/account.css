@@ -1,0 +1,76 @@
+@import './workspace-theme.css';
+main {
+  padding: clamp(16px, 6vw, 70px) 14px;
+}
+article {
+  max-width: 670px;
+  margin: auto;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(15px, 4vw, 36px);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+strong {
+  display: block;
+  color: var(--accent);
+  font-size: 20px;
+  margin-bottom: 14px;
+}
+dl,
+label {
+  display: block;
+  border-top: 1px solid var(--line);
+  margin: 14px 0;
+  padding-top: 15px;
+}
+dt,
+label {
+  font-weight: 600;
+  color: var(--muted);
+}
+dd {
+  margin: 6px 0;
+}
+h1 {
+  margin: 20px 0;
+  font-size: 28px;
+  color: inherit;
+  letter-spacing: -0.035em;
+}
+button,
+input {
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font: inherit;
+}
+input {
+  display: block;
+  font-size: 16px;
+  margin: 6px 0;
+  width: 100%;
+}
+.primary {
+  background: var(--action, var(--accent));
+  color: white;
+}
+button {
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+button:active {
+  transform: scale(0.98);
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
