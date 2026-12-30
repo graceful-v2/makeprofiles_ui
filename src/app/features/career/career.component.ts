@@ -64,6 +64,7 @@ interface Draft {
   title: string;
   revision: number;
   updated_at?: string;
+  archived?: number;
   draft: string | Profile;
 }
 interface PdfJob {
@@ -74,6 +75,7 @@ interface PdfJob {
   failure_reason?: string;
 }
 interface Version {
+  created_at?: string;
   id: string;
   job_id: string;
   revision: number;
@@ -235,7 +237,6 @@ export class CareerComponent implements OnInit, OnDestroy {
   filter = '';
   sort = 'Recent';
   category = '';
-  trial = '';
   lastOperation = '';
   details = new Map<string, Profile>();
   purchases = new Map<string, Version>();
@@ -259,8 +260,10 @@ export class CareerComponent implements OnInit, OnDestroy {
     if (this.fetching.has(id) || this.details.has(id)) return;
     this.fetching.add(id);
     try {
-      const row = await this.call<Draft>('GET', 'career/resumes/' + id);
-      if (!this.details.has(id))
+      const row = this.drafts.find((d) => d.id === id)?.archived
+        ? undefined
+        : await this.call<Draft>('GET', 'career/resumes/' + id);
+      if (row && !this.details.has(id))
         this.details.set(id, {
           ...this.emptyProfile(),
           ...(typeof row.draft === 'string' ? JSON.parse(row.draft) : row.draft),
@@ -281,14 +284,9 @@ export class CareerComponent implements OnInit, OnDestroy {
   }
   async balance() {
     try {
-      const userId = sessionStorage.getItem('userId');
-      if (!userId) return;
-      const n = await firstValueFrom(
-        this.http
-          .get<number>(environment.restUrl + '/credits/get-available-credits', { headers: { userId } })
-          .pipe(timeout(10000)),
-      );
-      this.credits = typeof n === 'number' ? n : undefined;
+      this.credits = (
+        await this.call<{ available: number }>('GET', 'career/resumes/download-credits')
+      ).available;
     } catch {
       this.credits = undefined;
     }
@@ -341,13 +339,11 @@ export class CareerComponent implements OnInit, OnDestroy {
   }
   pane(pane: 'edit' | 'design' | 'preview') {
     this.editorPane = pane;
-    this.trial = '';
     window.scrollTo(0, 0);
   }
   useTemplate(template: string) {
     this.profile.templateName = template;
     this.change();
-    this.pane('preview');
   }
   async copyDraft(id: string) {
     await this.open(id);
@@ -482,6 +478,13 @@ export class CareerComponent implements OnInit, OnDestroy {
         this.profile = this.emptyProfile();
       }
       return;
+    }
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(this.downloadKey) || 'null');
+      if (stored && typeof stored.id === 'string' && Number.isInteger(stored.revision))
+        this.pendingDownload = stored;
+    } catch {
+      sessionStorage.removeItem(this.downloadKey);
     }
     void this.balance();
     const watchTabs = () =>
@@ -714,7 +717,6 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.tab = 'My Resumes';
     this.editing = true;
 
-    this.trial = '';
     this.versions = [];
     this.details.set(draft.id, structuredClone(this.profile));
     void this.router.navigate(['/career'], { queryParams: { view: this.tab, resume: draft.id } });
@@ -914,60 +916,222 @@ export class CareerComponent implements OnInit, OnDestroy {
     }
   }
 
-  generate() {
-    this.pane('preview');
-    return this.work(async () => {
-      if (!this.active) return;
-      await this.flush();
-      let job = await this.call<PdfJob>('POST', 'career/resumes/' + this.active.id + '/generate');
-      this.job = job;
-      for (
-        let attempt = 0;
-        attempt < 20 && ['PENDING', 'QUEUED', 'PROCESSING'].includes(job.state);
-        attempt++
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        if (this.stopped || this.job?.id !== job.id) return;
-        job = await this.call('GET', 'career/resumes/jobs/' + job.id);
-        this.job = job;
+  templateSearch = '';
+  downloadStatus = '';
+  deleteTarget?: Draft;
+  archivedVersions: Version[] = [];
+  archivedTitle = '';
+  async showDownloads(draft: Draft, dialog: HTMLDialogElement) {
+    await this.work(async () => {
+      this.archivedVersions = (
+        await this.call<Version[]>('GET', 'career/resumes/' + draft.id + '/versions')
+      ).filter((v) => v.purchased_at);
+      this.archivedTitle = draft.title;
+      dialog.showModal();
+    });
+  }
+  pendingDownload?: { id: string; revision: number };
+  private downloadKey = 'mp.download.' + (sessionStorage.getItem('userId') || '');
+  get latestDraft() {
+    return this.drafts.find((d) => !d.archived);
+  }
+
+  async removeDraft() {
+    const draft = this.deleteTarget;
+    this.deleteTarget = undefined;
+    if (!draft) return;
+    await this.work(async () => {
+      if (this.active?.id === draft.id) await this.flush();
+      await this.call('DELETE', 'career/resumes/' + draft.id + '?revision=' + draft.revision);
+      if (this.active?.id === draft.id) {
+        this.active = undefined;
+        this.editing = false;
+        await this.select('My Resumes');
       }
-      await this.loadVersions();
-      if (job.failure_reason === 'PAGE_LIMIT')
-        this.message =
-          this.profile.maxPages === 1
-            ? 'Your resume contains more information than this one-page format can accommodate. Choose a two-page format or shorten some sections.'
-            : 'Your resume exceeds the page limit. Choose a longer format or shorten some sections.';
-      else if (job.state === 'FAILED')
-        this.message = 'The PDF could not be prepared. Try again or select another template.';
-      else if (job.state !== 'COMPLETED')
-        this.message = 'The PDF is still being prepared. Check again shortly.';
+      this.details.delete(draft.id);
+      this.drafts = await this.call('GET', 'career/resumes');
+      if (this.pendingDownload?.id === draft.id) this.setDownloadIntent(undefined);
+      this.message = 'Draft deleted. Any purchased downloads are still available.';
     });
   }
 
-  purchase(id: string) {
-    if (!confirm('Use one credit for this version? You can download it again for free.')) return;
+  statusLabel(state: string) {
+    return (
+      (
+        {
+          PENDING: 'Preparing your resume…',
+          QUEUED: 'Preparing your resume…',
+          PROCESSING: 'Creating your PDF…',
+          COMPLETED: 'Your resume is ready.',
+          FAILED: 'Could not create your PDF. Try again.',
+          EXPIRED: 'The PDF needs to be prepared again.',
+        } as Record<string, string>
+      )[state] || 'Preparing your resume…'
+    );
+  }
+
+  private setDownloadIntent(intent?: { id: string; revision: number }) {
+    this.pendingDownload = intent;
+    if (intent) sessionStorage.setItem(this.downloadKey, JSON.stringify(intent));
+    else sessionStorage.removeItem(this.downloadKey);
+  }
+
+  private preparePdf(draft: Draft) {
+    return this.waitForPdf('career/resumes/' + draft.id + '/generate?revision=' + draft.revision);
+  }
+
+  private async waitForPdf(path: string) {
+    let job = await this.call<PdfJob>('POST', path);
+    const deadline = Date.now() + 90_000;
+    this.job = job;
+    while (['PENDING', 'QUEUED', 'PROCESSING'].includes(job.state) && Date.now() < deadline) {
+      this.downloadStatus = this.statusLabel(job.state);
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      if (this.stopped) return;
+      job = await this.call<PdfJob>('GET', 'career/resumes/jobs/' + job.id);
+      this.job = job;
+    }
+    if (this.editor) await this.loadVersions();
+    if (job.state === 'COMPLETED') return job;
+    if (job.failure_reason === 'PAGE_LIMIT') {
+      this.pane('preview');
+      this.message = 'Your resume needs more space. Allow more pages or shorten a section, then try again.';
+    } else {
+      this.message =
+        job.state === 'FAILED'
+          ? 'Could not create your PDF. Try Download resume again.'
+          : 'Your resume is still being prepared. You can come back and select Download resume to check again.';
+    }
+    return;
+  }
+
+  freePdfReview() {
     return this.work(async () => {
-      await this.call('POST', 'career/resumes/jobs/' + id + '/purchase');
-      this.job = await this.call('GET', 'career/resumes/jobs/' + id);
-      void this.balance();
+      if (!this.active) return;
+      await this.flush();
+      try {
+        await this.preparePdf(this.active);
+      } finally {
+        this.downloadStatus = '';
+      }
+    });
+  }
+
+  downloadResume(id = this.active?.id, resumeAuthorized = false) {
+    return this.work(async () => {
+      if (!id) return;
+      await this.flush();
+      if (this.active?.id !== id || !this.editor)
+        await this.activate(await this.call('GET', 'career/resumes/' + id));
+      const draft = this.active!;
+      if (resumeAuthorized && draft.revision !== this.pendingDownload?.revision) {
+        this.setDownloadIntent(undefined);
+        this.message =
+          'The resume changed after you opened payment. Review the latest version and start a new download.';
+        return;
+      }
+      if (!this.profile.name.trim()) {
+        this.pane('edit');
+        this.message = 'Enter your full name before downloading.';
+        return;
+      }
       await this.loadVersions();
+      const purchased = this.versions.find((v) => v.revision === draft.revision && v.purchased_at);
+      try {
+        if (purchased) {
+          try {
+            await this.savePdf(purchased.job_id);
+            this.setDownloadIntent(undefined);
+            return;
+          } catch (error: any) {
+            if (error?.status !== 404 && error?.status !== 403) throw error;
+          }
+        } else {
+          await this.balance();
+          if (this.credits === undefined) {
+            this.message = 'Could not check your credits. Try again.';
+            return;
+          }
+          if (this.credits < 1) {
+            if (
+              !confirm(
+                'Add credits to download this resume. Once payment is verified, one credit will unlock this version. Continue?',
+              )
+            )
+              return;
+            this.setDownloadIntent({ id, revision: draft.revision });
+            await this.select('Payments and Downloads');
+            this.payments = await this.call('GET', 'payment/history');
+            this.message = 'Add credits to finish downloading your resume.';
+            return;
+          }
+          if (
+            !resumeAuthorized &&
+            !confirm('Download this version for 1 credit? You can download it again for free.')
+          )
+            return;
+        }
+        this.downloadStatus = 'Preparing your resume…';
+        const ready = await this.preparePdf(draft);
+        if (!ready || this.stopped) return;
+        try {
+          if (!ready.purchased_at) await this.call('POST', 'career/resumes/jobs/' + ready.id + '/purchase');
+        } catch (error: any) {
+          if (error?.status !== 402) throw error;
+          if (
+            confirm(
+              'You need one available credit. Open payments and resume this download after adding credits?',
+            )
+          ) {
+            this.setDownloadIntent({ id, revision: draft.revision });
+            await this.select('Payments and Downloads');
+            this.message = 'Add credits to finish downloading your resume.';
+          }
+          return;
+        }
+        this.setDownloadIntent(undefined);
+        await this.balance();
+        await this.loadVersions();
+        await this.savePdf(ready.id);
+      } finally {
+        this.downloadStatus = '';
+      }
     });
   }
 
   download(id: string) {
     return this.work(async () => {
-      const pdf = await firstValueFrom(
-        this.http
-          .get(environment.restUrl + '/career/resumes/jobs/' + id + '/download', { responseType: 'blob' })
-          .pipe(timeout(30_000)),
-      );
-      const url = URL.createObjectURL(pdf);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'resume.pdf';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      try {
+        await this.savePdf(id);
+      } catch (error: any) {
+        if (error?.status === 404 || error?.status === 403) {
+          this.downloadStatus = 'Preparing your purchased resume…';
+          const restored = await this.waitForPdf('career/resumes/jobs/' + id + '/restore');
+          if (restored) await this.savePdf(restored.id);
+          return;
+        }
+        throw error;
+      } finally {
+        this.downloadStatus = '';
+      }
     });
+  }
+
+  private async savePdf(id: string) {
+    this.downloadStatus = 'Downloading your resume…';
+    const pdf = await firstValueFrom(
+      this.http
+        .get(environment.restUrl + '/career/resumes/jobs/' + id + '/download', { responseType: 'blob' })
+        .pipe(timeout(30_000)),
+    );
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'resume.pdf';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 15_000);
+    this.downloadStatus = '';
+    this.message = 'Your resume download has started.';
   }
 
   printPreview(id: string) {
@@ -1128,23 +1292,29 @@ export class CareerComponent implements OnInit, OnDestroy {
       return;
     }
     if (!confirm('Open checkout for ₹' + this.topUpAmount + '?')) return;
+    const intent = this.pendingDownload;
     this.payment.initRazorPays(() => {
-      void this.work(async () => {
-        this.payments = await this.call('GET', 'payment/history');
-        void this.balance();
-        this.message = 'Your payment was confirmed.';
-      });
+      if (intent && intent === this.pendingDownload) void this.downloadResume(intent.id, true);
+      else
+        void this.work(async () => {
+          this.payments = await this.call('GET', 'payment/history');
+          await this.balance();
+          this.message = 'Your payment was confirmed.';
+        });
     });
     this.payment.payWithRazorPay(this.topUpAmount * 100);
   }
 
-  recoverPayment(orderId: string) {
-    return this.work(async () => {
+  async recoverPayment(orderId: string) {
+    let verified = false;
+    await this.work(async () => {
       const confirmed = await this.call<boolean>('POST', 'payment/recover/' + encodeURIComponent(orderId));
       this.payments = await this.call('GET', 'payment/history');
       void this.balance();
+      verified = confirmed;
       this.message = confirmed ? 'Your payment was confirmed.' : 'A completed payment is not available yet.';
     });
+    if (verified && this.pendingDownload) await this.downloadResume(this.pendingDownload.id, true);
   }
 
   logout() {

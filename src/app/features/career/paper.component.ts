@@ -50,7 +50,7 @@ import { environment } from '../../../environments/environment';
       <span aria-live="polite">Page {{ page }} of {{ pages }} · A4 draft</span>
       <button *ngIf="pages > 1" [disabled]="page === pages" (click)="go(1)">Next</button>
     </div>`,
-  host: { '[class.full]': 'full' },
+  host: { '[class.full]': 'full', '[class.compact]': 'compact' },
   styles: [
     `
       :host {
@@ -65,6 +65,14 @@ import { environment } from '../../../environments/environment';
         border-radius: 14px;
         padding: 14px;
         scrollbar-gutter: stable;
+      }
+      @media (max-width: 849px) {
+        :host(.compact:not(.full)) .canvas {
+          max-height: min(260px, 45dvh);
+        }
+        :host(.compact:not(.full)) .controls:first-child button:not(:last-child) {
+          display: none;
+        }
       }
       .sizer {
         margin: auto;
@@ -143,6 +151,7 @@ import { environment } from '../../../environments/environment';
 export class PaperComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() html?: string;
   @Input() mini = false;
+  @Input() compact = false;
   @Input() profile?: object;
   @Input() templateName?: string;
   @ViewChild('canvas') canvas!: ElementRef<HTMLElement>;
@@ -178,6 +187,7 @@ export class PaperComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
   ngOnChanges() {
     if (this.visible) this.refresh();
+    if (this.canvas) this.fit(this.fitPage);
   }
   private refresh() {
     this.request?.unsubscribe();
@@ -235,6 +245,10 @@ export class PaperComponent implements OnChanges, AfterViewInit, OnDestroy {
     this.fitPage = page;
     const canvas = this.canvas.nativeElement;
     const w = (canvas.clientWidth - (this.mini ? 0 : 28)) / 794;
+    if (this.compact && !this.full && window.matchMedia('(max-width:849px)').matches) {
+      this.scale = Math.min(w, (Math.min(260, window.innerHeight * 0.45) - 28) / 1123);
+      return;
+    }
     if (w > 0) this.scale = page ? Math.min(w, ((this.full ? 0.78 : 0.6) * window.innerHeight) / 1123) : w;
   }
   zoom(step: number) {
@@ -242,6 +256,7 @@ export class PaperComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
   expand() {
     this.full = !this.full;
+    this.fit(this.fitPage);
     this.host.nativeElement.closest('section.editor')?.classList.toggle('expanded-paper', this.full);
   }
   @HostListener('document:keydown.escape') escape() {

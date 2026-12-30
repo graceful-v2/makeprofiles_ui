@@ -168,23 +168,24 @@
     <div class="notice mp-row" *ngIf="message" role="status">
       {{ message }}<button aria-label="Dismiss message" (click)="message = ''">×</button>
     </div>
-    <div *ngIf="busy" class="waiting" role="status">Working…</div>
+    <div *ngIf="busy" class="waiting" role="status">{{ downloadStatus || 'Working…' }}</div>
     <ng-container *ngIf="home || (tab === 'My Resumes' && !editor)">
       <div *ngIf="busy && !drafts.length" class="skeleton"></div>
       <ng-container *ngIf="!busy || drafts.length">
         <section
           *ngIf="home || !drafts.length"
           class="hero"
-          (mpReveal)="drafts.length && hydrate(drafts[0].id)"
+          (mpReveal)="latestDraft && hydrate(latestDraft.id)"
         >
           <div>
             <small class="eyebrow">{{
-              drafts.length ? 'Pick up where you left off' : 'Your first resume'
+              latestDraft ? 'Pick up where you left off' : 'Your first resume'
             }}</small>
-            <h2>{{ drafts[0]?.title || 'Build a resume that feels like you.' }}</h2>
-            <ng-container *ngIf="drafts.length && details.get(drafts[0].id) as info">
+            <h2>{{ latestDraft?.title || 'Build a resume that feels like you.' }}</h2>
+            <ng-container *ngIf="latestDraft && details.get(latestDraft!.id) as info">
               <p>
-                {{ info.targetRole || info.templateName }} · {{ drafts[0].updated_at | date: 'mediumDate' }}
+                {{ info.targetRole || info.templateName }} ·
+                {{ latestDraft?.updated_at | date: 'mediumDate' }}
               </p>
               <progress max="6" [value]="score(info)" aria-label="Recommended sections"></progress>
               <small>{{ score(info) }} of 6 recommended sections</small>
@@ -197,16 +198,16 @@
               <button
                 class="primary"
                 [disabled]="busy"
-                (click)="drafts.length ? open(drafts[0].id) : create('blank')"
+                (click)="latestDraft ? open(latestDraft.id) : create('blank')"
               >
-                {{ drafts.length ? 'Continue editing' : 'Create your first resume' }} →
+                {{ latestDraft ? 'Continue editing' : 'Create your first resume' }} →
               </button>
-              <button *ngIf="drafts.length" (click)="view(drafts[0].id, 'preview')">Preview</button>
+              <button *ngIf="latestDraft" (click)="view(latestDraft.id, 'preview')">Preview</button>
             </div>
           </div>
           <div class="art">
             <div class="folio">
-              <ng-container *ngIf="drafts.length && details.get(drafts[0].id) as info; else illustration">
+              <ng-container *ngIf="latestDraft && details.get(latestDraft!.id) as info; else illustration">
                 <mp-paper *ngIf="info.name; else illustration" [mini]="true" [profile]="info"
               /></ng-container>
               <ng-template #illustration
@@ -245,7 +246,10 @@
             *ngFor="let d of home ? (drafts | slice: 0 : 3) : results"
             (mpReveal)="hydrate(d.id)"
           >
-            <div class="thumb" (click)="view(d.id, 'preview')">
+            <div
+              class="thumb"
+              (click)="d.archived ? showDownloads(d, purchasedDialog) : view(d.id, 'preview')"
+            >
               <ng-container *ngIf="details.get(d.id) as info; else loading">
                 <mp-paper *ngIf="info.name; else noName" [mini]="true" [profile]="info" />
                 <ng-template #noName>Add a name to preview</ng-template></ng-container
@@ -261,18 +265,34 @@
                 >{{ info.targetRole ? info.targetRole + ' · ' : '' }}{{ info.templateName }} ·
                 {{ score(info) }}/6 sections</small
               >
-              <small
-                >Revision {{ d.revision }} {{ d.updated_at ? ' · ' : ''
-                }}{{ d.updated_at | date: 'mediumDate' }}</small
+              <small *ngIf="d.updated_at && !d.archived"
+                >Last edited {{ d.updated_at | date: 'medium' }}</small
               >
+              <small *ngIf="d.archived">Draft removed · Purchased downloads</small>
               <div class="actions">
-                <button (click)="open(d.id)">Continue editing</button
-                ><button (click)="view(d.id, 'preview')">Preview</button>
-                <button *ngIf="purchases.get(d.id) as v" (click)="download(v.job_id)">
-                  Download v{{ v.revision }} free
+                <button class="primary" *ngIf="!d.archived" (click)="downloadResume(d.id)" [disabled]="busy">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+                  </svg>
+                  Download resume
                 </button>
-                <details>
-                  <summary>More</summary>
+                <button *ngIf="!d.archived" (click)="open(d.id)" [disabled]="busy">Continue editing</button>
+                <button *ngIf="d.archived || purchases.has(d.id)" (click)="showDownloads(d, purchasedDialog)">
+                  Purchased PDFs
+                </button>
+                <button
+                  class="danger"
+                  *ngIf="!d.archived"
+                  (click)="deleteTarget = d; deleteDialog.showModal()"
+                  [disabled]="busy"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                  </svg>
+                  Delete draft
+                </button>
+                <details *ngIf="!d.archived">
+                  <summary>More actions</summary>
                   <button (click)="view(d.id, 'design')">Change design</button
                   ><button (click)="copyDraft(d.id)">Make a copy</button
                   ><button (click)="rename(d.id)">Rename</button>
@@ -362,6 +382,16 @@
           Save changes
         </button>
         <button (click)="extras.close(); create('copy')" [disabled]="busy">Make a copy</button>
+        <button
+          class="danger"
+          (click)="extras.close(); deleteTarget = draft; deleteDialog.showModal()"
+          [disabled]="busy"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+          </svg>
+          Delete draft
+        </button>
         <button (click)="extras.close(); pane('preview')">PDF version history</button>
         <button (click)="extras.close(); select('Dashboard')">Dashboard</button>
       </dialog>
@@ -927,58 +957,45 @@
         </div>
         <div class="panel gallery" *ngIf="editorPane === 'design'">
           <h2>Choose your design</h2>
-          <p>Try a layout with your details. Apply it when you’re ready.</p>
-          <div class="mp-row">
-            <b>Selected · {{ profile.templateName }}</b
-            ><button (click)="galleryDialog.showModal()">Browse designs</button>
+          <div class="grid design-filters">
+            <label
+              >Quick select<select [ngModel]="profile.templateName" (ngModelChange)="useTemplate($event)">
+                <option value="Accessible">Accessible</option>
+                <optgroup *ngFor="let group of templateGroups" [label]="group.name">
+                  <option *ngFor="let template of group.templates" [value]="template">{{ template }}</option>
+                </optgroup>
+              </select></label
+            >
+            <label
+              >Search designs<input type="search" [(ngModel)]="templateSearch" placeholder="Template name"
+            /></label>
+            <label
+              >Category<select [(ngModel)]="category">
+                <option value="">All designs</option>
+                <option *ngFor="let group of [accessibleTemplates].concat(templateGroups)">
+                  {{ group.name }}
+                </option>
+              </select></label
+            >
           </div>
-          <dialog #galleryDialog class="catalog" (close)="trial = ''">
-            <div class="mp-row">
-              <h2>{{ trial || 'Resume designs' }}</h2>
-              <button (click)="galleryDialog.close()" aria-label="Close designs">×</button>
-            </div>
-            <ng-container *ngIf="galleryDialog.open">
-              <ng-container *ngIf="!trial">
-                <label
-                  >Category<select [(ngModel)]="category">
-                    <option value="">All designs</option>
-                    <option *ngFor="let g of [accessibleTemplates].concat(templateGroups)">
-                      {{ g.name }}
-                    </option>
-                  </select></label
-                >
-                <p *ngIf="!profile.name.trim()">Add your name in Edit to see your details on each design.</p>
-                <ng-container *ngFor="let g of [accessibleTemplates].concat(templateGroups)">
-                  <ng-container *ngIf="!category || category === g.name"
-                    ><h3>{{ g.name }}</h3>
-                    <div class="tiles">
-                      <button
-                        *ngFor="let t of g.templates"
-                        (click)="trial = t; galleryDialog.scrollTop = 0"
-                        [attr.aria-pressed]="t === profile.templateName"
-                      >
-                        <mp-paper
-                          *ngIf="profile.name.trim()"
-                          [mini]="true"
-                          [profile]="profile"
-                          [templateName]="t"
-                        />{{ t === profile.templateName ? '✓ ' : '' }}{{ t }}
-                      </button>
-                    </div>
-                  </ng-container></ng-container
-                >
-              </ng-container>
-              <ng-container *ngIf="trial"
-                ><div class="actions">
-                  <button (click)="trial = ''">All designs</button
-                  ><button class="primary" (click)="useTemplate(trial)">Apply {{ trial }}</button>
-                </div>
+          <ng-container *ngFor="let group of [accessibleTemplates].concat(templateGroups)">
+            <div class="tiles inline-tiles" *ngIf="!category || category === group.name">
+              <button
+                *ngFor="let template of group.templates"
+                [hidden]="!template.toLowerCase().includes(templateSearch.trim().toLowerCase())"
+                (click)="useTemplate(template)"
+                [attr.aria-pressed]="template === profile.templateName"
+              >
                 <mp-paper
                   *ngIf="profile.name.trim()"
+                  [mini]="true"
                   [profile]="profile"
-                  [templateName]="trial" /></ng-container
-            ></ng-container>
-          </dialog>
+                  [templateName]="template"
+                />
+                {{ template === profile.templateName ? '✓ ' : '' }}{{ template }}
+              </button>
+            </div>
+          </ng-container>
           <div class="grid">
             <label
               >Page limit<select [(ngModel)]="profile.maxPages" (ngModelChange)="change()">
@@ -988,17 +1005,6 @@
               </select></label
             >
           </div>
-          <label *ngIf="profile.templateName !== 'Accessible'"
-            ><span
-              ><input
-                style="width: auto"
-                type="checkbox"
-                [(ngModel)]="profile.includePersonalDetails"
-                (ngModelChange)="change()"
-              />
-              Include optional personal details</span
-            ></label
-          >
           <details *ngIf="profile.templateName === 'Accessible'">
             <summary>Customize design and sections</summary>
             <div class="grid">
@@ -1058,11 +1064,24 @@
           </details>
         </div>
         <div class="editor-preview">
+          <label class="privacy-switch" *ngIf="profile.templateName !== 'Accessible'">
+            <input
+              role="switch"
+              type="checkbox"
+              [(ngModel)]="profile.includePersonalDetails"
+              (ngModelChange)="change()"
+            />
+            Include optional personal details
+          </label>
           <div class="mp-row">
             <h2>Live preview</h2>
             <small>{{ profile.templateName }} · A4</small>
           </div>
-          <mp-paper *ngIf="preview; else pendingPreview" [html]="preview" />
+          <mp-paper
+            *ngIf="preview; else pendingPreview"
+            [html]="preview"
+            [compact]="editorPane === 'design'"
+          />
           <ng-template #pendingPreview
             ><p>
               {{
@@ -1087,7 +1106,7 @@
             download it again for free.
           </p>
           <p *ngIf="job as current" role="status">
-            {{ current.state === 'COMPLETED' ? 'Ready for review' : (current.state | titlecase) }}
+            {{ statusLabel(current.state) }}
             <span *ngIf="current.pages"
               >· {{ current.pages }} {{ current.pages === 1 ? 'page' : 'pages' }}</span
             >
@@ -1100,9 +1119,15 @@
               Shorten summary with AI
             </button>
           </div>
-          <h3 *ngIf="versions.length">PDF versions</h3>
+          <button (click)="freePdfReview()" [disabled]="busy || !profile.name.trim()">
+            Prepare free PDF preview
+          </button>
+          <h3 *ngIf="versions.length">Saved PDFs</h3>
           <div class="actions record" *ngFor="let version of versions">
-            <span>Revision {{ version.revision }} · {{ version.state }}</span>
+            <span
+              >{{ version.created_at | date: 'medium' }} ·
+              {{ version.purchased_at ? 'Purchased' : statusLabel(version.state) }}</span
+            >
             <button
               *ngIf="version.state === 'COMPLETED'"
               (click)="printPreview(version.job_id)"
@@ -1119,13 +1144,6 @@
             </button>
             <button *ngIf="version.purchased_at" (click)="download(version.job_id)" [disabled]="busy">
               Download PDF
-            </button>
-            <button
-              *ngIf="version.state === 'COMPLETED' && !version.purchased_at"
-              (click)="purchase(version.job_id)"
-              [disabled]="busy"
-            >
-              Unlock download for 1 credit
             </button>
           </div>
           <section *ngIf="printAnalysis as report" aria-label="PDF readability">
@@ -1150,13 +1168,9 @@
         >
           {{ editorPane === 'edit' ? 'Choose design' : 'Preview resume' }} →
         </button>
-        <button
-          *ngIf="editorPane === 'preview'"
-          class="primary"
-          [disabled]="busy || !profile.name.trim()"
-          (click)="generate()"
-        >
-          {{ busy ? 'Working…' : 'Create PDF for review' }}
+        <button class="primary" [disabled]="busy || !profile.name.trim()" (click)="downloadResume()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg>
+          Download resume
         </button>
       </div>
     </ng-container>
@@ -1271,6 +1285,17 @@
       </article>
     </section>
     <section class="panel" *ngIf="tab === 'Payments and Downloads'">
+      <div class="record" *ngIf="pendingDownload as pending">
+        <p>
+          One credit unlocks your selected resume version. After payment is confirmed, your download continues
+          here.
+        </p>
+        <button (click)="view(pending.id, 'preview')">Return to resume</button>
+        <button *ngIf="credits && credits >= 1" (click)="downloadResume(pending.id, true)" [disabled]="busy">
+          Continue download · 1 credit
+        </button>
+      </div>
+
       <h2>
         {{
           credits === undefined
@@ -1333,5 +1358,30 @@
         ></label
       ><button (click)="logout()">Sign out</button>
     </section>
+    <dialog #deleteDialog aria-labelledby="delete-heading">
+      <h2 id="delete-heading">Delete this draft?</h2>
+      <p>This will remove your resume draft. Are you sure you want to continue?</p>
+      <p>Previously purchased PDFs remain available.</p>
+      <div class="actions">
+        <button autofocus (click)="deleteTarget = undefined; deleteDialog.close()">Cancel</button>
+        <button class="danger" (click)="deleteDialog.close(); removeDraft()">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+          </svg>
+          Delete draft
+        </button>
+      </div>
+    </dialog>
+    <dialog #purchasedDialog aria-labelledby="downloads-heading">
+      <h2 id="downloads-heading">{{ archivedTitle }} · Purchased PDFs</h2>
+      <button (click)="purchasedDialog.close()">Close</button>
+      <div class="record" *ngFor="let version of archivedVersions">
+        <p>Purchased {{ version.purchased_at | date: 'medium' }}</p>
+        <button (click)="download(version.job_id)" [disabled]="busy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg>
+          Download PDF
+        </button>
+      </div>
+    </dialog>
   </main>
 </div>
