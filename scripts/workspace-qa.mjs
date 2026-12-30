@@ -91,6 +91,11 @@ try {
             });
           let json = [];
           if (p.endsWith('/career/resumes')) json = data;
+          if (req.method() === 'PUT' && /resumes\/r\d$/.test(p)) {
+            const row = data[Number(p.at(-1))];
+            row.draft = req.postDataJSON().profile;
+            row.revision++;
+          }
           if (p.endsWith('/career/writing')) json = { suggestion: 'Review this suggestion before applying.' };
           if (p.endsWith('/career/visibility')) json = { recruiterVisible: false };
           if (p.endsWith('/career/jobs')) json = [];
@@ -102,7 +107,7 @@ try {
               mobileNumber: '5550101',
             };
           if (p.endsWith('/credits/credit-history')) json = { results: [], totalRecords: 0 };
-          if (p.endsWith('/credits/get-available-credits')) json = 4;
+          if (p.endsWith('/career/resumes/download-credits')) json = { available: 4 };
           if (p.endsWith('/templates/get-all'))
             json = [
               { templateHeaderName: 'Professional', template: [{ visible: true, templateName: 'Uranus' }] },
@@ -176,7 +181,10 @@ try {
             if ([390, 1440].includes(width)) {
               const summary = page.getByLabel('Summary', { exact: true });
               const original = await summary.inputValue();
-              await page.locator('.editor-fields details details > summary').filter({hasText:'Improve with AI'}).click();
+              await page
+                .locator('.editor-fields details details > summary')
+                .filter({ hasText: 'Improve with AI' })
+                .click();
               await page.getByText('Write my summary with AI', { exact: true }).click();
               await page.getByText('Use as summary', { exact: true }).waitFor();
               assert.equal(await summary.inputValue(), original);
@@ -185,10 +193,13 @@ try {
             }
             await click('.bar .segments button:nth-child(2)');
             await check('design');
-            await click('.gallery .mp-row button');
-            await page.locator('dialog[open] .tiles button').first().waitFor();
+            await page.locator('.inline-tiles button').first().waitFor();
+            const design = page.getByRole('button', { name: 'Accessible', exact: true });
+            await design.click();
+            await page.locator('.editor[data-step=design]').waitFor();
+            await page.getByRole('button', { name: 'Uranus', exact: true }).click();
+            await page.getByRole('switch', { name: 'Include optional personal details' }).check();
             await check('gallery');
-            await click('dialog[open] .mp-row button');
             await click('.bar .segments button:last-child');
             await page.locator('.editor-preview iframe').waitFor();
             await check('preview');

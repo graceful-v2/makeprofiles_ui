@@ -1316,3 +1316,84 @@ dialog.catalog {
 .panel > button {
   margin-block: 4px;
 }
+
+.workspace button.danger {
+  color: #a12035;
+}
+.workspace[data-mode='Dark'] button.danger {
+  color: #ff9aab;
+}
+@media (prefers-color-scheme: dark) {
+  .workspace[data-mode='System'] button.danger {
+    color: #ff9aab;
+  }
+}
+.inline-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  margin-block: 12px;
+}
+.inline-tiles button[hidden] {
+  display: none;
+}
+.privacy-switch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+.privacy-switch input {
+  appearance: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 16px;
+  padding: 2px;
+  margin: 0;
+  flex: none;
+}
+.privacy-switch input:checked {
+  background: var(--action, var(--accent));
+}
+.privacy-switch input::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: var(--muted);
+  border-radius: 50%;
+  transition: transform 0.18s;
+}
+.privacy-switch input:checked::before {
+  transform: translateX(17px);
+  background: white;
+}
+.next {
+  flex-wrap: wrap;
+}
+@media (max-width: 849px) {
+  .editor[data-step='design'] {
+    display: flex;
+    flex-direction: column;
+  }
+  .editor[data-step='design'] .editor-preview {
+    display: block;
+    order: -1;
+    width: 100%;
+  }
+  .editor[data-step='design'] .gallery {
+    width: 100%;
+  }
+  .editor[data-step='design'] .inline-tiles {
+    display: flex;
+    overflow: auto;
+    padding: 5px;
+    scroll-snap-type: x proximity;
+  }
+  .inline-tiles button {
+    flex: 0 0 min(144px, 45vw);
+    scroll-snap-align: start;
+  }
+  .next button {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}

@@ -31,10 +31,7 @@ try {
     assert.equal(response.status(), expected, 'Unexpected response on ' + new URL(response.url()).pathname);
     return response;
   };
-  async function downloadPdf() {
-    const pending = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Download PDF', exact: true }).click();
-    const download = await pending;
+  async function digestPdf(download) {
     const data = await readFile(await download.path());
     const content = data.toString('latin1');
     assert.match(content, /^%PDF-/);
@@ -77,12 +74,13 @@ try {
     .fill('Synthetic profile for the isolated candidate journey.');
   await page.frameLocator('iframe[title="Resume preview"]').getByText('Career DEV Fixture').waitFor();
   await page.locator('.bar .segments button').nth(1).click();
-  await page.getByText('Browse designs').click();
+
   await page.locator('.tiles button').first().click();
-  await page.getByText('Apply Accessible').click();
-  await page.getByRole('button', { name: 'Create PDF for review', exact: true }).click();
-  const purchase = page.getByRole('button', { name: 'Unlock download for 1 credit', exact: true });
-  await purchase.waitFor({ timeout: 45_000 });
+  await page.locator('.editor-preview').getByText('Accessible · A4').waitFor();
+  const firstDownload = page.waitForEvent('download');
+  await page.locator('.next').getByRole('button', { name: 'Download resume', exact: true }).click();
+  const first = await digestPdf(await firstDownload);
+  await page.getByText('1 credit available', { exact: true }).first().waitFor();
   await page.getByRole('button', { name: 'Check PDF readability', exact: true }).click();
   await page.getByText('Candidate name is extractable · Passed').waitFor();
   if (process.env.MAKEPROFILES_TEST_SCREENSHOTS) {
@@ -99,10 +97,6 @@ try {
     }
     await page.setViewportSize({ width: 1366, height: 950 });
   }
-  await purchase.click();
-  await page.getByText('1 credit available', { exact: false }).first().waitFor();
-  const first = await downloadPdf();
-
   const firstToken = await page.evaluate(() => sessionStorage.getItem('token'));
   await logout();
   assert.equal(
@@ -123,7 +117,9 @@ try {
   await checkStatus(returning, 200);
   await page.locator('.hero button.primary').click();
   await page.locator('.bar .segments button').last().click();
-  assert.equal(first, await downloadPdf(), 'Repeat download did not match the purchased artifact');
+  const repeat = page.waitForEvent('download');
+  await page.locator('.next').getByRole('button', { name: 'Download resume', exact: true }).click();
+  assert.equal(first, await digestPdf(await repeat), 'Repeat download must match the purchased artifact');
   const token = await page.evaluate(() => sessionStorage.getItem('token'));
   const auth = {
     Authorization: 'Bearer ' + token,
@@ -157,6 +153,21 @@ try {
       503,
     );
   }
+  const back = page.getByRole('button', { name: 'Back to My Resumes', exact: true });
+  await back.click();
+  await page
+    .locator('.resume-item')
+    .filter({ hasText: title })
+    .getByRole('button', { name: 'Delete draft', exact: true })
+    .click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Delete draft', exact: true }).click();
+  const archived = page.locator('.resume-item').filter({ hasText: title });
+  await archived.getByText('Draft removed · Purchased downloads').waitFor();
+  await archived.getByRole('button', { name: 'Purchased PDFs', exact: true }).click();
+  const preserved = page.waitForEvent('download');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Download PDF', exact: true }).click();
+  assert.equal(first, await digestPdf(await preserved));
+  await page.locator('dialog[open]').getByRole('button', { name: 'Close', exact: true }).click();
   await logout();
   console.log(
     'DEV journey passed: registration, autosave, real A4 PDF, readability, purchase, logout, returning login, byte-identical repeat download, one credit, and final logout.',
