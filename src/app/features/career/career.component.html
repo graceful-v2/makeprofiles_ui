@@ -1077,7 +1077,11 @@
             <h2>Live preview</h2>
             <small>{{ profile.templateName }} · A4</small>
           </div>
-          <mp-paper *ngIf="preview; else pendingPreview" [html]="preview" />
+          <mp-paper
+            *ngIf="preview; else pendingPreview"
+            [html]="preview"
+            [compact]="editorPane === 'design'"
+          />
           <ng-template #pendingPreview
             ><p>
               {{

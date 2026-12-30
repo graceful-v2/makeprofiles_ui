@@ -77,10 +77,11 @@ try {
 
   await page.locator('.tiles button').first().click();
   await page.locator('.editor-preview').getByText('Accessible · A4').waitFor();
+  await page.locator('.bar .segments button').last().click();
   const firstDownload = page.waitForEvent('download');
   await page.locator('.next').getByRole('button', { name: 'Download resume', exact: true }).click();
   const first = await digestPdf(await firstDownload);
-  await page.getByText('1 credit available', { exact: true }).first().waitFor();
+  await page.locator('.editor[data-step=preview]').waitFor();
   await page.getByRole('button', { name: 'Check PDF readability', exact: true }).click();
   await page.getByText('Candidate name is extractable · Passed').waitFor();
   if (process.env.MAKEPROFILES_TEST_SCREENSHOTS) {
@@ -160,7 +161,11 @@ try {
     .filter({ hasText: title })
     .getByRole('button', { name: 'Delete draft', exact: true })
     .click();
+  const deletion = page.waitForResponse(
+    (response) => response.request().method() === 'DELETE' && response.url().includes('/career/resumes/'),
+  );
   await page.locator('dialog[open]').getByRole('button', { name: 'Delete draft', exact: true }).click();
+  await checkStatus(deletion, 204);
   const archived = page.locator('.resume-item').filter({ hasText: title });
   await archived.getByText('Draft removed · Purchased downloads').waitFor();
   await archived.getByRole('button', { name: 'Purchased PDFs', exact: true }).click();
@@ -170,7 +175,7 @@ try {
   await page.locator('dialog[open]').getByRole('button', { name: 'Close', exact: true }).click();
   await logout();
   console.log(
-    'DEV journey passed: registration, autosave, real A4 PDF, readability, purchase, logout, returning login, byte-identical repeat download, one credit, and final logout.',
+    'DEV journey passed: A4 download, one credit, repeat download after login and purchased PDF retention after draft deletion.',
   );
 } finally {
   await browser.close();

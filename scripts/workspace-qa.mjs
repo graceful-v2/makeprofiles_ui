@@ -194,10 +194,17 @@ try {
             await click('.bar .segments button:nth-child(2)');
             await check('design');
             await page.locator('.inline-tiles button').first().waitFor();
-            const design = page.getByRole('button', { name: 'Accessible', exact: true });
+            const design = page
+              .locator('.inline-tiles button')
+              .filter({ hasText: /Accessible/ })
+              .first();
             await design.click();
             await page.locator('.editor[data-step=design]').waitFor();
-            await page.getByRole('button', { name: 'Uranus', exact: true }).click();
+            await page
+              .locator('.inline-tiles button')
+              .filter({ hasText: /Uranus/ })
+              .first()
+              .click();
             await page.getByRole('switch', { name: 'Include optional personal details' }).check();
             await check('gallery');
             await click('.bar .segments button:last-child');
