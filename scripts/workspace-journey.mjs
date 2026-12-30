@@ -82,7 +82,7 @@ try {
   await page.locator('.next').getByRole('button', { name: 'Download resume', exact: true }).click();
   const first = await digestPdf(await firstDownload);
   await page.locator('.editor[data-step=preview]').waitFor();
-  await page.getByRole('button', { name: 'Check PDF readability', exact: true }).click();
+  await page.getByRole('button', { name: 'Check PDF readability', exact: true }).first().click();
   await page.getByText('Candidate name is extractable · Passed').waitFor();
   if (process.env.MAKEPROFILES_TEST_SCREENSHOTS) {
     const folder = process.env.MAKEPROFILES_TEST_SCREENSHOTS;
