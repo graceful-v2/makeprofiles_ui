@@ -1,63 +1,20 @@
-<div class="page-container">
-
-<div class="header-image">
-  <img class="header-images" src="assets/images/logo.png" alt="Header Image" />
-  <p-button (onClick)="goBack()" label="Back" class="right-align-btn "></p-button>
-</div>
-
-<div class="wrapper">
-  <div class="heading">
-    <span>Edit User</span>
-    <!-- <p-button (onClick)="viewOut()" label="Back"></p-button> -->
-  </div>
-  <div class="profile-wrapper">
-    <div class="grid grid-nogutter account-info light-backgroud">
-      <div class="col-2">
-        <label>Name</label>
-      </div>
-      <div class="col-10">
-        <input type="name" [(ngModel)]="user.name" class="form-control" />
-      </div>
-    </div>
-    <div class="grid grid-nogutter account-info ">
-      <div class="col-2">
-        <label>User Name</label>
-      </div>
-      <div class="col-10">
-        <input type="name" [(ngModel)]="user.userName" class="form-control" />
-      </div>
-    </div>
-
-    <div class="grid grid-nogutter account-info light-backgroud">
-      <div class="col-2"><label>Email</label>
-      </div>
-      <div class="col-10">
-        <input type="email" [(ngModel)]="user.email" class="form-control" />
-      </div>
-    </div>
-
-    <div class="grid grid-nogutter account-info">
-      <div class="col-2"><label>Contact</label></div>
-      <div class="col-10">
-        <!-- [disabled]="user?.mobileNumber" -->
-        <input type="text" [(ngModel)]="user.mobileNumber" class="form-control" />
-      </div>
-    </div>
-
-    <div class="grid grid-nogutter account-info light-backgroud">
-      <div class="col-2"><label>Password</label></div>
-      <div class="col-10" style="display: flex; align-items: center">
-        <input [type]="showPassword ? 'text' : 'password'" [(ngModel)]="user.password" class="form-control" />
-        <button type="button" (click)="togglePassword()" class="eye-btn" style="">
-          <i [ngClass]="showPassword ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
-        </button>
-      </div>
-    </div>
-
-    <div class="mt-4 btn-primary">
-      <button (click)="saveUser()" class="save-btn">Save</button>
-    </div>
-  </div>
-</div>
-
-</div>
+<main class="guest" [attr.data-theme]="accent" [attr.data-mode]="mode">
+  <article>
+    <strong>MakeProfiles</strong>
+    <button (click)="goBack()">← My account</button>
+    <h1>Edit contact details</h1>
+    <p>Signed in as {{ user.userName }}</p>
+    <form #edit="ngForm" (ngSubmit)="saveUser()">
+      <label>Name<input required autocomplete="name" name="name" [(ngModel)]="user.name" /></label>
+      <label
+        >Email<input required type="email" email autocomplete="email" name="email" [(ngModel)]="user.email"
+      /></label>
+      <label
+        >Phone<input required type="tel" autocomplete="tel" name="phone" [(ngModel)]="user.mobileNumber"
+      /></label>
+      <button class="primary" [disabled]="!user.userName || isLoading || edit.invalid">
+        {{ isLoading ? 'Please wait…' : 'Save changes' }}
+      </button>
+    </form>
+  </article>
+</main>

@@ -4,7 +4,8 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { PaperComponent } from './paper.component';
+import { RevealDirective } from './reveal.directive';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Subscription, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -62,6 +63,7 @@ interface Draft {
   id: string;
   title: string;
   revision: number;
+  updated_at?: string;
   draft: string | Profile;
 }
 interface PdfJob {
@@ -115,7 +117,7 @@ interface Analysis {
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PaperComponent, RevealDirective],
   templateUrl: './career.component.html',
   styleUrls: ['./career.component.css'],
 })
@@ -155,7 +157,7 @@ export class CareerComponent implements OnInit, OnDestroy {
     'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4',
   ];
   theme = Number(localStorage.getItem('mp.appearance')) || 0;
-  menu = false;
+
   savedAt = '';
   saveFailed = false;
   conflict = false;
@@ -205,36 +207,166 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.profile[field] = items.join(', ');
     this.change();
   }
-  hasEntry(rows: object[], field: string) {
-    return rows.some((row) => String(Reflect.get(row, field) ?? '').trim().length > 0);
+
+  mode = localStorage.getItem('mp.mode') || 'System';
+  modes = ['Light', 'Dark', 'System'];
+  modeIcons = [
+    'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
+    'M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z',
+    'M3 4h18v13H3z M12 17v4M8 21h8',
+  ];
+  name = (sessionStorage.getItem('userName') || '').split(/[@ ]/)[0];
+  collapsed = false;
+  menuLabels = [
+    'Dashboard',
+    'My Resumes',
+    'Find Jobs',
+    'Saved Jobs',
+    'My Applications',
+    'Cover Letters',
+    'Interview Prep',
+    'Career Assistant',
+    'Payments & Downloads',
+    'Settings',
+  ];
+  groups = ['Workspace', '', 'Job search', '', '', 'Career tools', '', '', 'Account', ''];
+  credits?: number;
+  editing = false;
+  filter = '';
+  sort = 'Recent';
+  category = '';
+  trial = '';
+  lastOperation = '';
+  details = new Map<string, Profile>();
+  purchases = new Map<string, Version>();
+  private fetching = new Set<string>();
+  get home() {
+    return this.tab === 'Dashboard';
   }
-  get checks() {
-    const p = this.profile;
+  get editor() {
+    return this.tab === 'My Resumes' && this.editing && !!this.active;
+  }
+  get results() {
+    const rows = this.drafts.filter((d) =>
+      [d.title, this.details.get(d.id)?.targetRole, d.updated_at]
+        .join(' ')
+        .toLowerCase()
+        .includes(this.filter.trim().toLowerCase()),
+    );
+    return this.sort === 'Title' ? rows.sort((a, b) => a.title.localeCompare(b.title)) : rows;
+  }
+  async hydrate(id: string) {
+    if (this.fetching.has(id) || this.details.has(id)) return;
+    this.fetching.add(id);
+    try {
+      const row = await this.call<Draft>('GET', 'career/resumes/' + id);
+      if (!this.details.has(id))
+        this.details.set(id, {
+          ...this.emptyProfile(),
+          ...(typeof row.draft === 'string' ? JSON.parse(row.draft) : row.draft),
+        });
+      const paid = (await this.call<Version[]>('GET', 'career/resumes/' + id + '/versions')).find(
+        (v) => v.purchased_at,
+      );
+      if (paid && !this.purchases.has(id)) this.purchases.set(id, paid);
+    } catch {
+      /* A failed thumbnail request never blocks editing. */
+    } finally {
+      this.fetching.delete(id);
+    }
+  }
+  setMode(mode: string) {
+    this.mode = mode;
+    localStorage.setItem('mp.mode', mode);
+  }
+  async balance() {
+    try {
+      const userId = sessionStorage.getItem('userId');
+      if (!userId) return;
+      const n = await firstValueFrom(
+        this.http
+          .get<number>(environment.restUrl + '/credits/get-available-credits', { headers: { userId } })
+          .pipe(timeout(10000)),
+      );
+      this.credits = typeof n === 'number' ? n : undefined;
+    } catch {
+      this.credits = undefined;
+    }
+  }
+  hasEntry(rows: object[], ...fields: string[]) {
+    return (
+      !!rows?.length &&
+      rows.every((row) => fields.every((field) => String(Reflect.get(row, field) ?? '').trim()))
+    );
+  }
+  progress(p: Profile) {
     return [
       {
-        ok: !!(p.name?.trim() && (p.email?.trim() || p.mobileNumber?.trim())),
-        tip: 'Review your contact details',
+        ok: !!(
+          p.name?.trim() &&
+          (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email?.trim()) ||
+            p.mobileNumber?.replace(/\D/g, '').length >= 7)
+        ),
+        tip: 'Complete your contact information',
       },
       { ok: !!p.targetRole?.trim(), tip: 'Choose a target role' },
-      { ok: !!(p.summary?.trim() || p.careerObjective?.trim()), tip: 'Add a summary or objective' },
-      { ok: !!this.tokens('skills').length, tip: 'Add relevant skills' },
-      {
-        ok:
-          p.collegeProject.some((r) => r.collegeProjectName?.trim()) ||
-          p.experiences.some((r) => r.role?.trim()) ||
-          p.qualification.some((r) => r.department?.trim()),
-        tip: 'Add education, work or a project',
-      },
+      { ok: !!(p.summary?.trim() || p.careerObjective?.trim()), tip: 'Write a summary or objective' },
+      { ok: !!p.skills?.replace(/[,;\s]/g, ''), tip: 'Add your skills' },
+      { ok: this.hasEntry(p.qualification, 'institutionName', 'department'), tip: 'Add your education' },
+      p.fresher
+        ? {
+            ok: this.hasEntry(p.collegeProject, 'collegeProjectName', 'collegeProjectDescription'),
+            tip: 'Describe a project',
+          }
+        : {
+            ok: this.hasEntry(p.experiences, 'companyName', 'role', 'responsibilities'),
+            tip: 'Describe your experience',
+          },
     ];
   }
+  score(p: Profile) {
+    return this.progress(p).filter((c) => c.ok).length;
+  }
+  next(p: Profile) {
+    return this.progress(p).find((c) => !c.ok)?.tip;
+  }
+  get checks() {
+    return this.progress(this.profile);
+  }
   get completion() {
-    return this.checks.filter((c) => c.ok).length * 20;
+    return Math.round((this.score(this.profile) * 100) / 6);
   }
   get nextTip() {
-    return this.checks.find((c) => !c.ok)?.tip;
+    return this.next(this.profile);
   }
-  fit(width: number) {
-    this.zoomPreview(Math.max(25, Math.floor((width * 100) / 794)));
+  pane(pane: 'edit' | 'design' | 'preview') {
+    this.editorPane = pane;
+    this.trial = '';
+    window.scrollTo(0, 0);
+  }
+  useTemplate(template: string) {
+    this.profile.templateName = template;
+    this.change();
+    this.pane('preview');
+  }
+  async copyDraft(id: string) {
+    await this.open(id);
+    if (this.editor && this.active?.id === id) await this.create('copy');
+  }
+  async rename(id: string) {
+    await this.view(id, 'edit');
+    if (this.editor && this.active?.id === id)
+      setTimeout(() => document.querySelector<HTMLInputElement>('.title input')?.select());
+  }
+  async view(id: string, pane: 'edit' | 'preview' | 'design') {
+    await this.open(id);
+    if (this.editor && this.active?.id === id) this.pane(pane);
+  }
+  @HostListener('window:online') reconnect() {
+    if (this.dirty && !this.conflict) void this.save();
+  }
+  get offline() {
+    return !navigator.onLine;
   }
   async improve(row: any, key: string) {
     await this.work(async () => {
@@ -287,7 +419,7 @@ export class CareerComponent implements OnInit, OnDestroy {
   private recorded?: Profile;
   printAnalysis?: { checks: { label: string; passed: boolean }[]; pages: number };
   hurecomHistory: { reference: string; location: string; recordedStatus: string }[] = [];
-  previewZoom = 100;
+
   templateGroups: { name: string; templates: string[] }[] = [
     { name: 'Standard designs', templates: this.templates },
   ];
@@ -301,8 +433,8 @@ export class CareerComponent implements OnInit, OnDestroy {
   job?: PdfJob;
   busy = false;
   message = '';
-  preview?: SafeResourceUrl;
-  editorPane: 'edit' | 'preview' = 'edit';
+  preview?: string;
+  editorPane: 'edit' | 'design' | 'preview' = 'edit';
   suggestion = '';
   context = '';
   practiceAnswer = '';
@@ -322,7 +454,7 @@ export class CareerComponent implements OnInit, OnDestroy {
   topUpAmount = 10;
   private saveTimer?: ReturnType<typeof setTimeout>;
   private previewTimer?: ReturnType<typeof setTimeout>;
-  private previewUrl?: string;
+
   private previewSequence = 0;
   private stopped = false;
   private saving?: Promise<void>;
@@ -330,7 +462,7 @@ export class CareerComponent implements OnInit, OnDestroy {
 
   constructor(
     private http: HttpClient,
-    private sanitizer: DomSanitizer,
+
     private router: Router,
     private route: ActivatedRoute,
     private payment: PaymentService,
@@ -351,10 +483,20 @@ export class CareerComponent implements OnInit, OnDestroy {
       }
       return;
     }
+    void this.balance();
     const watchTabs = () =>
       (this.navigation = this.route.queryParamMap.subscribe((params) => {
         const name = params.get('view') || 'Dashboard';
-        if (this.tabs.includes(name) && this.tab !== name) void this.loadTab(name);
+
+        if (!this.tabs.includes(name)) return;
+        const id = name === 'My Resumes' ? params.get('resume') : null;
+        if (id && this.active?.id !== id && /^[\w-]+$/.test(id)) {
+          void this.open(id);
+          return;
+        }
+        this.editing = !!id && this.active?.id === id;
+        if (this.tab !== name) void this.loadTab(name);
+        window.scrollTo(0, 0);
       }));
     this.catalog = this.globals.allTemplates$.subscribe((data) => {
       if (!data) return;
@@ -423,7 +565,6 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.catalog?.unsubscribe();
     clearTimeout(this.saveTimer);
     clearTimeout(this.previewTimer);
-    if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
   }
 
   private emptyProfile(): Profile {
@@ -459,9 +600,13 @@ export class CareerComponent implements OnInit, OnDestroy {
 
   private report(error: any) {
     this.message =
-      error?.status === 409
-        ? 'This resume was updated elsewhere or the PDF is still unavailable.'
-        : error?.error?.message || 'We could not complete that action. Please try again.';
+      error?.status === 503
+        ? 'This service is unavailable. Keep editing and try again later.'
+        : error?.status === 429
+          ? 'Please wait a moment before trying again.'
+          : error?.status === 409
+            ? 'This resume was updated elsewhere or the PDF is still unavailable.'
+            : error?.error?.message || 'We could not complete that action. Please try again.';
   }
 
   private async work(action: () => Promise<void>) {
@@ -478,12 +623,14 @@ export class CareerComponent implements OnInit, OnDestroy {
   }
 
   select(tab: string) {
-    this.menu = false;
+    this.filter = '';
+    if (this.dirty && !this.conflict) void this.save();
     return this.router.navigate(['/career'], { queryParams: { view: tab } });
   }
 
   private loadTab(tab: string) {
     this.tab = tab;
+    if (tab === 'Payments and Downloads') void this.balance();
     this.suggestion = '';
     this.practiceAnswer = '';
     return this.work(async () => {
@@ -530,7 +677,10 @@ export class CareerComponent implements OnInit, OnDestroy {
       }
       await this.activate(
         await this.call('POST', 'career/resumes', {
-          title: mode === 'copy' ? (this.active?.title || '').slice(0, 112) + ' copy' : 'Untitled resume',
+          title:
+            mode === 'copy'
+              ? (this.active?.title || '').slice(0, 112) + ' copy'
+              : [profile.name, profile.targetRole].filter(Boolean).join(' – ').slice(0, 120) || 'My resume',
           profile,
         }),
       );
@@ -550,6 +700,7 @@ export class CareerComponent implements OnInit, OnDestroy {
       ...this.emptyProfile(),
       ...(typeof draft.draft === 'string' ? JSON.parse(draft.draft) : draft.draft),
     };
+    if (this.profile.careerStage === 'Experienced') this.profile.careerStage = 'Experienced professional';
     this.profile.qualification ??= [];
     this.profile.experiences ??= [];
     this.profile.collegeProject ??= [];
@@ -561,7 +712,13 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.recorded = structuredClone(this.profile);
     this.printAnalysis = undefined;
     this.tab = 'My Resumes';
-    void this.select(this.tab);
+    this.editing = true;
+
+    this.trial = '';
+    this.versions = [];
+    this.details.set(draft.id, structuredClone(this.profile));
+    void this.router.navigate(['/career'], { queryParams: { view: this.tab, resume: draft.id } });
+    window.scrollTo(0, 0);
     this.savedAt = '';
     this.saveFailed = false;
     this.conflict = false;
@@ -694,6 +851,7 @@ export class CareerComponent implements OnInit, OnDestroy {
     const draft = this.active;
     this.saveFailed = false;
     const title = draft.title;
+    const snapshot = structuredClone(this.profile);
     this.saving = this.call<Draft>('PUT', 'career/resumes/' + draft.id, {
       title,
       revision: draft.revision,
@@ -703,7 +861,11 @@ export class CareerComponent implements OnInit, OnDestroy {
         draft.revision = result.revision;
         this.savedAt = new Date().toLocaleTimeString();
         this.message = '';
-        this.drafts = this.drafts.map((item) => (item.id === draft.id ? { ...item, title } : item));
+        this.details.set(draft.id, snapshot);
+        this.drafts = [
+          { ...draft, title, updated_at: result.updated_at || new Date().toISOString() },
+          ...this.drafts.filter((item) => item.id !== draft.id),
+        ];
       })
       .catch((error) => {
         this.saveFailed = true;
@@ -718,7 +880,9 @@ export class CareerComponent implements OnInit, OnDestroy {
     if (this.dirty && !this.stopped) await this.flush();
   }
 
-  private schedulePreview() {
+  previewError = false;
+  schedulePreview() {
+    this.previewError = false;
     clearTimeout(this.previewTimer);
     const sequence = ++this.previewSequence;
     if (!this.profile.name.trim()) {
@@ -728,34 +892,30 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.previewTimer = setTimeout(() => void this.render(sequence), 650);
   }
 
-  zoomPreview(zoom: number) {
-    this.previewZoom = zoom;
-    this.schedulePreview();
-  }
-
   private async render(sequence: number) {
     try {
       const result = await this.call<{ html: string }>('POST', 'career/resumes/preview', this.profile);
       if (sequence !== this.previewSequence || this.stopped) return;
-      if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
-      const content =
-        "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">" +
-        '<style>body{zoom:' +
-        this.previewZoom +
-        '%}</style>' +
-        result.html;
-      this.previewUrl = URL.createObjectURL(new Blob([content], { type: 'text/html' }));
-      this.preview = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewUrl);
+      this.preview = result.html;
     } catch (error) {
-      if (sequence === this.previewSequence && !this.stopped) this.report(error);
+      if (sequence === this.previewSequence && !this.stopped) {
+        this.preview = undefined;
+        this.previewError = true;
+        this.report(error);
+      }
     }
   }
 
   private async loadVersions() {
-    if (this.active) this.versions = await this.call('GET', 'career/resumes/' + this.active.id + '/versions');
+    if (this.active) {
+      this.versions = await this.call('GET', 'career/resumes/' + this.active.id + '/versions');
+      const paid = this.versions.find((v) => v.purchased_at);
+      if (paid) this.purchases.set(this.active.id, paid);
+    }
   }
 
   generate() {
+    this.pane('preview');
     return this.work(async () => {
       if (!this.active) return;
       await this.flush();
@@ -789,6 +949,7 @@ export class CareerComponent implements OnInit, OnDestroy {
     return this.work(async () => {
       await this.call('POST', 'career/resumes/jobs/' + id + '/purchase');
       this.job = await this.call('GET', 'career/resumes/jobs/' + id);
+      void this.balance();
       await this.loadVersions();
     });
   }
@@ -849,6 +1010,7 @@ export class CareerComponent implements OnInit, OnDestroy {
   }
 
   write(operation: string) {
+    this.lastOperation = operation;
     return this.work(async () => {
       const p = this.profile;
       const resumeFacts = this.active
@@ -898,6 +1060,7 @@ export class CareerComponent implements OnInit, OnDestroy {
   }
 
   removeWork(id: string) {
+    if (!confirm('Remove this saved item? This cannot be undone.')) return;
     return this.work(async () => {
       await this.call('DELETE', 'career/work/' + id);
       await this.loadWork();
@@ -968,6 +1131,7 @@ export class CareerComponent implements OnInit, OnDestroy {
     this.payment.initRazorPays(() => {
       void this.work(async () => {
         this.payments = await this.call('GET', 'payment/history');
+        void this.balance();
         this.message = 'Your payment was confirmed.';
       });
     });
@@ -978,6 +1142,7 @@ export class CareerComponent implements OnInit, OnDestroy {
     return this.work(async () => {
       const confirmed = await this.call<boolean>('POST', 'payment/recover/' + encodeURIComponent(orderId));
       this.payments = await this.call('GET', 'payment/history');
+      void this.balance();
       this.message = confirmed ? 'Your payment was confirmed.' : 'A completed payment is not available yet.';
     });
   }
@@ -989,6 +1154,7 @@ export class CareerComponent implements OnInit, OnDestroy {
       sessionStorage.clear();
       localStorage.clear();
       this.appearance(this.theme);
+      this.setMode(this.mode);
       await this.router.navigate(['/']);
     });
   }

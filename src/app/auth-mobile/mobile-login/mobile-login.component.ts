@@ -1,3 +1,4 @@
+import {clearLocalDataExceptAppearance} from '../../services/workspace-preferences';
 import { Component } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -84,7 +85,7 @@ export class MobileLoginComponent {
     this.api.retrieve(route, postData).subscribe({
       next: (response) => {
 
-        localStorage.clear();
+        clearLocalDataExceptAppearance();
 
         sessionStorage.setItem('authType', 'custom');
         sessionStorage.setItem('token', response.token);
@@ -102,7 +103,7 @@ export class MobileLoginComponent {
   }
 
   onGoogleLogin() {
-    localStorage.clear();
+    clearLocalDataExceptAppearance();
     this.gs.navigate.next(false);
 
     const restUrl = environment.restUrl;

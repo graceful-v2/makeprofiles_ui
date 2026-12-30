@@ -1,63 +1,18 @@
-<div class="page-container">
-
-<div class="header-image">
-  <img class="header-images" src="assets/images/logo.png" alt="Header Image" />
-  <p-button (onClick)="goBack()" label="Back" class="right-align-btn "></p-button>
-</div>
-
-<div class="wrapper">
-  <div class="heading">
-    <span>My Account</span>
-
-    <button (click)="editOut()" class="right-align">Edit User</button>
-  </div>
-  <div class="profile-wrapper">
-    <div class="grid grid-nogutter account-info light-backgroud move-content-center  ">
-      <div class="col-2">
-        <label>Name</label>
-      </div>
-      <div class="col-5">
-        {{user?.name}}
-      </div>
-    </div>
-    <div class="grid grid-nogutter account-info move-content-center ">
-      <div class="col-2">
-        <label>User Name</label>
-      </div>
-      <div class="col-5">
-        {{user?.userName}}
-      </div>
-    </div>
-    <div class="grid grid-nogutter account-info light-backgroud move-content-center ">
-      <div class="col-2">
-        <label>Email</label>
-      </div>
-      <div class="col-5">
-        {{user?.email}}
-      </div>
-    </div>
-    <div class="grid grid-nogutter account-info  move-content-center ">
-      <div class="col-2">
-        <label>Contact</label>
-      </div>
-      <div class="col-5">
-        {{user?.mobileNumber}}
-      </div>
-    </div>
-    <div class="grid grid-nogutter account-info light-backgroud move-content-center ">
-      <div class="col-2">
-        <label>Password</label>
-      </div>
-      <div class="col-5" style="display: flex; align-items: center; ">
-        <span>
-          {{ showPassword ? user?.password : '••••••••' }}
-        </span>
-        <button type="button" (click)="togglePassword()"
-          style="background: none; border: none; margin-left: 10px; cursor: pointer;">
-          <i [ngClass]="showPassword ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
-        </button>
-      </div>
-
-    </div>
-
-    </div>
+<main class="guest" [attr.data-theme]="accent" [attr.data-mode]="mode">
+  <article>
+    <strong>MakeProfiles</strong>
+    <button (click)="goBack()">← Settings</button>
+    <h1>My account</h1>
+    <dl *ngIf="user">
+      <dt>Name</dt>
+      <dd>{{ user.name }}</dd>
+      <dt>Username</dt>
+      <dd>{{ user.userName }}</dd>
+      <dt>Email</dt>
+      <dd>{{ user.email }}</dd>
+      <dt>Phone</dt>
+      <dd>{{ user.mobileNumber }}</dd>
+    </dl>
+    <button class="primary" (click)="editOut()" [disabled]="!user">Edit contact details</button>
+  </article>
+</main>

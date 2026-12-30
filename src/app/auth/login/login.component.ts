@@ -1,3 +1,4 @@
+import {clearLocalDataExceptAppearance} from '../../services/workspace-preferences';
 
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
@@ -85,7 +86,7 @@ export class LoginComponent {
     this.api.retrieve(route, postData).subscribe({
       next: (response) => {
 
-        localStorage.clear();
+        clearLocalDataExceptAppearance();
         this.gs.navigate.next(false);
 
         sessionStorage.setItem('authType', 'custom');
@@ -105,7 +106,7 @@ export class LoginComponent {
 
 
   onGoogleLogin() {
-    localStorage.clear();
+    clearLocalDataExceptAppearance();
     this.gs.navigate.next(false);
 
     const restUrl = environment.restUrl;
