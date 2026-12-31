@@ -17,7 +17,6 @@ import { MultiPageFormsComponent } from './shared/multipage-components/multi-pag
 import { MobileMultiPageFormsComponent } from './shared/multipage-components/mobile-multi-page-forms/mobile-multi-page-forms.component';
 import { MobileTemplatesComponent } from './shared/multipage-components/mobile-templates/mobile-templates.component';
 import { ResumeTemplateComponent } from './shared/multipage-components/resume-template/resume-template.component';
-import { NewLandingPageComponent } from './layout/new-landing-page/new-landing-page.component';
 import { SelectUserDecisionComponent } from './shared/custom-landing/select-user-decision/select-user-decision.component';
 import { FresherFormPageComponent } from './shared/custom-landing/fresher-form-page/fresher-form-page.component';
 import { MobileFresherFormPageComponent } from './shared/custom-landing/mobile-fresher-form-page/mobile-fresher-form-page.component';
@@ -27,7 +26,7 @@ import { UpdateUserPasswordComponent } from './shared/components/update-user-pas
 const routes: Routes = [
   { path: 'career/start', loadComponent: () => import('./features/career/career.component').then(m => m.CareerComponent) },
   { path: 'career', canActivate: [CareerGuard], canDeactivate: [(editor: import("./features/career/career.component").CareerComponent) => editor.canLeave()], loadComponent: () => import('./features/career/career.component').then(m => m.CareerComponent) },
-  { path: '', component: NewLandingPageComponent },
+  { path: '', pathMatch: 'full', loadComponent: () => import('./layout/cinematic-landing/cinematic-landing.component').then(m => m.CinematicLandingComponent) },
 
   // { path: '', component: LandingPageComponent },
 
