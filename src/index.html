@@ -3,34 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <title>
-      Make Profiles - Cheap & Best AI Resume Generator | Create CV / Resume
-      Online ₹10
+      MakeProfiles | AI Resume Builder and Career Workspace
     </title>
     <base href="/" />
 
     <!-- <meta name="viewport" content="width=device-width, initial-scale=1"> -->
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta
       name="description"
-      content="Create Resume Online in Minutes for just ₹10. Creating Free resumes are usually failed in job portals. Our AI resume is unique, valuable, and designed to pass job portals(ATS) "
+      content="Build a professional resume with AI writing assistance, explore resume templates and discover career opportunities with MakeProfiles."
     />
 
     <meta
       property="og:title"
-      content="Make Profiles - Create AI Resume & CV Generate for ₹10"
+      content="MakeProfiles | AI Resume Builder and Career Workspace"
     />
     <meta
       property="og:description"
-      content="Create Resume Online in Minutes for just ₹10. Creating Free resumes are usually failed in job portals. Our AI resume is unique, valuable, and designed to pass job portals(ATS) "
+      content="Build a professional resume with AI writing assistance, explore templates and discover career opportunities."
     />
     <meta property="og:url" content="https://makeprofiles.com" />
     <meta property="og:type" content="website" />
     <meta
       property="og:image"
-      content="https://makeprofiles.com/assets/images/logo.png"
+      content="https://makeprofiles.com/assets/cinematic/hero.webp"
     />
 
     <meta name="screen-orientation" content="landscape" />
@@ -51,19 +50,31 @@
       gtag("config", "G-1CFFRNZM5Z");
     </script>
     <link rel="icon" href="favicon.ico" />
+    <script>
+      if (!location.hash || location.hash === '#/') {
+        var hero = document.createElement('link');
+        hero.rel = 'preload';
+        hero.as = 'image';
+        hero.href = matchMedia('(max-width: 700px)').matches
+          ? 'assets/cinematic/hero-mobile.webp' : 'assets/cinematic/hero.webp';
+        document.head.appendChild(hero);
+      }
+    </script>
 
     <link
       href="https://fonts.googleapis.com/css?family=Open+Sans:300,300i,400,400i,700,700i|Roboto:100,300,400,500,700|Philosopher:400,400i,700,700i"
-      rel="stylesheet"
+      rel="stylesheet" media="print" onload="this.media='all'"
     />
     <link
       href="https://fonts.googleapis.com/css?family=Poppins"
-      rel="stylesheet"
+      rel="stylesheet" media="print" onload="this.media='all'"
     />
     <link
       href="https://fonts.googleapis.com/css?family=Montserrat"
-      rel="stylesheet"
+      rel="stylesheet" media="print" onload="this.media='all'"
     />
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Work+Sans:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap"
+      rel="stylesheet" media="print" onload="this.media='all'" />
     <link href="assets/vendor/aos/aos.css" rel="stylesheet" />
     <link
       href="assets/vendor/bootstrap/css/bootstrap.min.css"
@@ -78,7 +89,7 @@
       rel="stylesheet"
     />
     <link href="assets/vendor/swiper/swiper-bundle.min.css" rel="stylesheet" />
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script defer src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script src="assets/vendor/aos/aos.js"></script>
     <script src="assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="assets/vendor/glightbox/js/glightbox.min.js"></script>
@@ -108,7 +119,7 @@
     </script>
 
     <link
-      rel="stylesheet"
+      rel="stylesheet" media="print" onload="this.media='all'"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
     />
   </head>

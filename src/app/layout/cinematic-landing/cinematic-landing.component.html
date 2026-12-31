@@ -1,0 +1,164 @@
+<div class="mp-landing">
+  <header class="site-header" [class.scrolled]="scrolled">
+    <div class="header-inner">
+      <a class="brand" href="#" (click)="$event.preventDefault(); goTo('home')" aria-label="MakeProfiles home">
+        <img src="assets/images/logo.png" alt="" width="58" height="42"><span>MakeProfiles</span>
+      </a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <button *ngFor="let link of [['home','Home'],['templates','Resume templates'],['jobs','Find jobs'],['assistant','AI career assistant'],['how','How it works'],['pricing','Pricing']]"
+          [class.active]="active === link[0]" (click)="goTo(link[0])">{{ link[1] }}</button>
+      </nav>
+      <div class="header-actions">
+        <a class="login" routerLink="/login">Log in</a>
+        <a class="btn primary header-start" routerLink="/career/start">Get started</a>
+        <button class="menu-toggle" (click)="menuOpen = !menuOpen" [attr.aria-expanded]="menuOpen" aria-controls="mobile-nav" aria-label="Toggle navigation">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+    <nav *ngIf="menuOpen" class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation">
+      <button *ngFor="let link of [['home','Home'],['templates','Resume templates'],['jobs','Find jobs'],['assistant','AI career assistant'],['how','How it works'],['pricing','Pricing']]"
+        (click)="goTo(link[0])">{{ link[1] }}</button>
+      <a routerLink="/career/start" (click)="menuOpen = false">Get started</a>
+      <a href="https://www.hurecom.com/#/login" rel="noopener noreferrer">Employer login</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home" (pointermove)="moveArt($event)" (pointerleave)="resetArt()">
+      <div class="hero-art" #heroArt aria-hidden="true">
+        <picture>
+          <source media="(max-width: 700px)" srcset="assets/cinematic/hero-mobile.webp">
+          <img src="assets/cinematic/hero.webp" alt="" fetchpriority="high" width="1536" height="1024">
+        </picture>
+      </div>
+      <div class="hero-shade" aria-hidden="true"></div>
+      <button class="orbit-button" (click)="goTo('jobs')" aria-label="Explore job search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v12H3zM8 8V5h8v3M3 12h18m-11 0v3h4v-3"/></svg>
+        <span>Explore jobs</span>
+      </button>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="spark">✦</span> YOUR CAREER WORKSPACE</div>
+          <h1>Build your resume.<br><span>Find your next job.</span></h1>
+          <p>Turn your skills into a professional resume with AI and explore jobs that match your goals.</p>
+          <div class="hero-actions">
+            <a class="btn primary" routerLink="/career/start">Create my resume <span aria-hidden="true">→</span></a>
+            <button class="btn glass" (click)="uploadDialog.showModal()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/></svg> Upload resume
+            </button>
+          </div>
+        </div>
+        <button class="explore" (click)="goTo('templates')"><span aria-hidden="true">↓</span> Explore templates</button>
+      </div>
+    </section>
+
+    <section class="section gallery-section" id="templates">
+      <div class="section-heading">
+        <div><div class="eyebrow">01 / RESUME DESIGNS</div><h2>Choose a design that feels like you.</h2>
+          <p>Explore the template collection. Preview a layout, then start with your own details.</p></div>
+        <div class="gallery-controls">
+          <button class="round" (click)="scrollGallery(-1)" aria-label="Previous templates">←</button>
+          <button class="round" (click)="scrollGallery(1)" aria-label="Next templates">→</button>
+        </div>
+      </div>
+      <div class="gallery" #gallery tabindex="0" aria-label="Resume template gallery">
+        <button class="design-card" *ngFor="let design of designs" (click)="preview(design)">
+          <span class="paper-frame"><img [src]="design.templateLocation" [alt]="design.templateName + ' resume template'" loading="lazy"></span>
+          <span class="card-label"><b>{{ design.templateName }}</b><small>{{ design.templateType }}</small></span>
+          <span class="preview-label">Preview design ↗</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section assistant-section" id="assistant">
+      <div class="assistant-art"><img src="assets/cinematic/resume-orbit.webp" alt="A floating resume with glass career symbols" loading="lazy" width="1050" height="700"></div>
+      <div class="assistant-copy">
+        <div class="eyebrow">02 / AI CAREER ASSISTANT</div>
+        <h2>Find the right words.</h2>
+        <p>Get writing help for your resume and interview preparation. Review every suggestion before using it.</p>
+        <div class="demo" aria-label="Illustrative AI examples">
+          <div class="demo-title"><span class="spark">✦</span> Assistant demo <small>Illustrative</small></div>
+          <div class="prompts"><button *ngFor="let demo of demos; index as i" [attr.aria-pressed]="demoIndex === i" (click)="demoIndex = i">{{ demo.prompt }}</button></div>
+          <p class="answer" aria-live="polite">{{ demos[demoIndex].answer }}</p>
+        </div>
+        <a class="text-link" routerLink="/career" [queryParams]="{view:'AI Career Assistant'}">Open career workspace →</a>
+      </div>
+    </section>
+
+    <section class="section jobs-section" id="jobs">
+      <div>
+        <div class="eyebrow">03 / JOB DISCOVERY</div>
+        <h2>Explore your next opportunity.</h2>
+        <p>Search and save jobs in your career workspace. Sign in to see available listings and track your applications.</p>
+        <a class="btn primary" routerLink="/career" [queryParams]="{view:'Find Jobs'}">Find jobs <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="job-illustration" aria-label="Illustrative job card examples">
+        <span class="example-tag">Example roles</span>
+        <div class="sample-job"><span class="job-icon">▤</span><div><b>Product Designer</b><small>Chennai</small></div></div>
+        <div class="sample-job"><span class="job-icon">⌘</span><div><b>Software Engineer</b><small>Bengaluru</small></div></div>
+        <div class="sample-job"><span class="job-icon">◇</span><div><b>Customer Support</b><small>Chennai</small></div></div>
+      </div>
+    </section>
+
+    <section class="section how-section" id="how">
+      <div class="eyebrow">04 / YOUR JOURNEY</div><h2>From first draft to next job.</h2>
+      <div class="steps">
+        <article *ngFor="let step of steps; index as i"><span class="step-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path [attr.d]="stepIcons[i]"/></svg></span><span>{{ step[0] }}</span><h3>{{ step[1] }}</h3><p>{{ step[2] }}</p></article>
+      </div>
+    </section>
+
+    <section class="section interview-section" id="interview">
+      <div>
+        <div class="eyebrow">INTERVIEW PREPARATION</div>
+        <h2>Walk into your interview with confidence.</h2>
+        <p>Practice common questions and organize examples from your own experience in the career workspace.</p>
+        <a class="btn primary" routerLink="/career" [queryParams]="{view:'Interview Preparation'}">Prepare for an interview →</a>
+      </div>
+      <img src="assets/cinematic/interview.webp" alt="A friendly robot beside a glass interview preparation panel" loading="lazy" width="1050" height="700">
+    </section>
+
+    <section class="section pricing-section" id="pricing">
+      <div class="eyebrow">05 / CREDITS &amp; DOWNLOADS</div><h2>Review before you unlock.</h2>
+      <p>Create and review your resume in the workspace. The download confirmation shows the required credits and payment details before you proceed. Purchased versions remain available for repeat download.</p>
+      <a class="btn glass" routerLink="/career" [queryParams]="{view:'Payments and Downloads'}">Payments and downloads →</a>
+    </section>
+
+    <section class="section final-section">
+      <div>
+        <div class="eyebrow">MAKEPROFILES</div><h2>Ready for your next career move?</h2>
+        <p>Create a professional resume and discover opportunities that match your skills.</p>
+        <div class="hero-actions"><a class="btn primary" routerLink="/career/start">Create my resume →</a>
+          <a class="btn glass" routerLink="/career" [queryParams]="{view:'Find Jobs'}">Find jobs</a></div>
+      </div>
+      <div class="robot-stage" [class.ready]="robotReady" aria-hidden="true">
+        <canvas #robotCanvas></canvas>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a class="brand" href="#" (click)="$event.preventDefault(); goTo('home')"><img src="assets/images/logo.png" alt="" width="58" height="42"> MakeProfiles</a>
+    <div class="footer-links">
+      <button (click)="goTo('templates')">Templates</button><button (click)="goTo('jobs')">Job search</button>
+      <button (click)="goTo('assistant')">AI career tools</button><a href="https://www.hurecom.com/#/login" rel="noopener noreferrer">Employer login</a>
+      <a href="mailto:contact@gracefultechnologies.com">Contact us</a>
+    </div>
+    <small>© {{ year }} Graceful Technologies Private Limited · Chennai, India</small>
+  </footer>
+  <dialog #previewDialog class="landing-dialog">
+    <button class="close" aria-label="Close template preview" (click)="previewDialog.close()">×</button>
+    <ng-container *ngIf="selected as design">
+      <h2>{{ design.templateName }}</h2><p>{{ design.templateType }} resume design</p>
+      <img class="dialog-paper" [src]="design.templateLocation" [alt]="design.templateName + ' template preview'">
+      <button class="btn primary" (click)="useDesign(design)">Use this template →</button>
+    </ng-container>
+  </dialog>
+  <dialog #uploadDialog class="landing-dialog">
+    <button class="close" aria-label="Close upload information" (click)="uploadDialog.close()">×</button>
+    <h2>Upload an existing resume</h2>
+    <p>Sign in to your workspace, open My Resumes and choose Upload existing resume. PDF and DOCX files can be imported for review.</p>
+    <a class="btn primary" routerLink="/login" (click)="uploadDialog.close()">Log in to upload →</a>
+    <a class="text-link" routerLink="/create-account" (click)="uploadDialog.close()">Create an account</a>
+  </dialog>
+</div>
